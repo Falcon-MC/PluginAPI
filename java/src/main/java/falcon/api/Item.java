@@ -1,5 +1,6 @@
 package falcon.api;
 
+import falcon.api.internal.FalconAbi;
 import falcon.api.internal.Interop;
 import falcon.api.internal.NativeApi;
 
@@ -10,6 +11,7 @@ import java.lang.ref.Cleaner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * An item stack. An owned item (created, copied or read from an inventory) is freed by {@link #close()}, or else
@@ -208,6 +210,66 @@ public final class Item implements AutoCloseable {
             int itemId = api().itemNetworkId(handle(), blockId);
             return new ItemNetworkIds(itemId, blockId.get(ValueLayout.JAVA_INT, 0));
         }
+    }
+
+    public boolean unbreakable() {
+        return api().itemFlag(mHandle, FalconAbi.ITEM_UNBREAKABLE) != 0;
+    }
+
+    public boolean setUnbreakable(boolean unbreakable) {
+        return api().itemSetFlag(mHandle, FalconAbi.ITEM_UNBREAKABLE, unbreakable ? 1 : 0) != 0;
+    }
+
+    public boolean keepOnDeath() {
+        return api().itemFlag(mHandle, FalconAbi.ITEM_KEEP_ON_DEATH) != 0;
+    }
+
+    public boolean setKeepOnDeath(boolean keep) {
+        return api().itemSetFlag(mHandle, FalconAbi.ITEM_KEEP_ON_DEATH, keep ? 1 : 0) != 0;
+    }
+
+    public ItemLock lockMode() {
+        return ItemLock.of(api().itemLockMode(mHandle));
+    }
+
+    public boolean setLockMode(ItemLock mode) {
+        return api().itemSetLockMode(mHandle, mode.value()) != 0;
+    }
+
+    public List<String> blockList(ItemBlockList list) {
+        List<String> blocks = new ArrayList<>();
+        int count = api().itemBlockListCount(mHandle, list.value());
+        for (int index = 0; index < count; index++) {
+            blocks.add(Interop.string(api().itemBlockListAt(mHandle, list.value(), index)));
+        }
+        return blocks;
+    }
+
+    /** Replaces the list; false and no change when a block is unknown. */
+    public boolean setBlockList(ItemBlockList list, List<String> blocks) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment names = arena.allocate(ValueLayout.ADDRESS, Math.max(blocks.size(), 1));
+            for (int index = 0; index < blocks.size(); index++) {
+                names.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, blocks.get(index)));
+            }
+            return api().itemSetBlockList(mHandle, list.value(), names, blocks.size()) != 0;
+        }
+    }
+
+    /** 0xRRGGBB of dyed leather armour and the like. */
+    public OptionalInt dyeColor() {
+        long color = api().itemDyeColor(mHandle);
+        return color < 0 ? OptionalInt.empty() : OptionalInt.of((int) color);
+    }
+
+    /** -1 clears the colour. */
+    public boolean setDyeColor(int color) {
+        return api().itemSetDyeColor(mHandle, color < 0 ? -1L : (long) color) != 0;
+    }
+
+    /** Whether an enchanting table or an anvil would accept the enchantment at that level. */
+    public boolean canEnchant(int enchantment, int level) {
+        return api().itemCanEnchant(mHandle, enchantment, level) != 0;
     }
 
     public MemorySegment handle() {

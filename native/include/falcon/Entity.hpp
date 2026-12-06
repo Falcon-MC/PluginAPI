@@ -24,6 +24,21 @@ namespace falcon {
         Body = FALCON_EQUIPMENT_BODY
     };
 
+    /** Jumping and Emoting are always false for an entity that is not a player. */
+    enum class EntityState : uint32_t {
+        Sneaking = FALCON_ENTITY_STATE_SNEAKING,
+        Sprinting = FALCON_ENTITY_STATE_SPRINTING,
+        Swimming = FALCON_ENTITY_STATE_SWIMMING,
+        Gliding = FALCON_ENTITY_STATE_GLIDING,
+        OnGround = FALCON_ENTITY_STATE_ON_GROUND,
+        InWater = FALCON_ENTITY_STATE_IN_WATER,
+        Sleeping = FALCON_ENTITY_STATE_SLEEPING,
+        Climbing = FALCON_ENTITY_STATE_CLIMBING,
+        Falling = FALCON_ENTITY_STATE_FALLING,
+        Jumping = FALCON_ENTITY_STATE_JUMPING,
+        Emoting = FALCON_ENTITY_STATE_EMOTING
+    };
+
     class Entity {
     public:
         explicit Entity(FalconEntity *handle) : mHandle(handle) {
@@ -368,6 +383,60 @@ namespace falcon {
 
         FalconEntity *handle() const {
             return mHandle;
+        }
+
+        bool is(EntityState state) const {
+            return detail::api().entityState(mHandle, static_cast<FalconEntityState>(state)) == 1;
+        }
+
+        /** Fires an event of the entity's definition, such as minecraft:become_angry. */
+        bool triggerEvent(const std::string &event) const {
+            return detail::api().entityTriggerEvent(mHandle, event.c_str()) != 0;
+        }
+
+        /** An entity property as text: a number, "true"/"false" or the enum value. */
+        std::optional<std::string> property(const std::string &name) const {
+            const char *value = detail::api().entityProperty(mHandle, name.c_str());
+            if (value == nullptr)
+                return std::nullopt;
+            return std::string(value);
+        }
+
+        /** The value as property() gives it; false for an unknown property, a wrong type or a value out of bounds. */
+        bool setProperty(const std::string &name, const std::string &value) const {
+            return detail::api().entitySetProperty(mHandle, name.c_str(), value.c_str()) != 0;
+        }
+
+        bool resetProperty(const std::string &name) const {
+            return detail::api().entityResetProperty(mHandle, name.c_str()) != 0;
+        }
+
+        bool applyImpulse(const Vec3 &impulse) const {
+            return detail::api().entityApplyImpulse(mHandle, impulse.raw()) != 0;
+        }
+
+        /** x and z push the entity sideways; vertical is the upward speed it ends with. */
+        bool applyKnockback(double x, double z, double vertical) const {
+            return detail::api().entityApplyKnockback(mHandle, x, z, vertical) != 0;
+        }
+
+        /** Turns the entity, a player from its eyes, towards the point. */
+        bool lookAt(const Vec3 &target) const {
+            return detail::api().entityLookAt(mHandle, target.raw()) != 0;
+        }
+
+        bool setRotation(float pitch, float yaw) const {
+            return detail::api().entitySetRotation(mHandle, pitch, yaw) != 0;
+        }
+
+        /** Plays an animation of the entity's resource pack, such as animation.player.wave. */
+        bool playAnimation(const std::string &animation) const {
+            return detail::api().entityPlayAnimation(mHandle, animation.c_str()) != 0;
+        }
+
+        /** Runs a command as the entity; how many targets it worked on, -1 for a command error. */
+        int32_t executeCommand(const std::string &commandLine) const {
+            return detail::api().entityExecuteCommand(mHandle, commandLine.c_str());
         }
 
     private:

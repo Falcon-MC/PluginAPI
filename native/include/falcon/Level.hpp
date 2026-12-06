@@ -45,6 +45,43 @@ namespace falcon {
 
     struct EntityHit;
 
+    enum class EntitySort : uint32_t {
+        None = FALCON_ENTITY_SORT_NONE,
+        Nearest = FALCON_ENTITY_SORT_NEAREST,
+        Farthest = FALCON_ENTITY_SORT_FARTHEST
+    };
+
+    /**
+     * What Level::queryEntities matches; empty strings leave a filter out. location is only read for radius (< 0
+     * for no limit) and sort; limit 0 keeps every match.
+     */
+    struct EntityQuery {
+        std::string type;
+        std::string family;
+        std::string tag;
+        std::string name;
+        Vec3 location;
+        double radius = -1.0;
+        EntitySort sort = EntitySort::None;
+        uint32_t limit = 0;
+        bool includeItems = false;
+    };
+
+    /** A block passes when it is one of the types or has one of the tags; exclude turns that around. */
+    struct BlockFilter {
+        std::vector<std::string> types;
+        std::vector<std::string> tags;
+        bool exclude = false;
+    };
+
+    enum class CloneMode : uint32_t {
+        /** refuses overlapping regions */
+        Copy = FALCON_CLONE_COPY,
+        Force = FALCON_CLONE_FORCE,
+        /** leaves air behind */
+        Move = FALCON_CLONE_MOVE
+    };
+
     enum class Dimension : uint32_t {
         Overworld = FALCON_DIMENSION_OVERWORLD,
         Nether = FALCON_DIMENSION_NETHER,
@@ -275,6 +312,45 @@ namespace falcon {
                                                      integrity) != 0;
         }
 
+        /** The entities and players the query matches. */
+        std::vector<Entity> queryEntities(const EntityQuery &query) const;
+
+        /**
+         * Sets every block between two corners whose chunks are all loaded; filter picks the blocks replaced, empty
+         * for all. The blocks set, -1 when nothing could be.
+         */
+        int64_t fillBlocks(const BlockPos &from, const BlockPos &to, const std::string &name,
+                           const std::string &statesJson = std::string(), const BlockFilter &filter = {}) const;
+
+        /** Copies the region to the one whose lower corner is destination, block entities included. */
+        bool cloneBlocks(const BlockPos &from, const BlockPos &to, const BlockPos &destination,
+                         CloneMode mode = CloneMode::Copy, const BlockFilter &filter = {}) const;
+
+        /** The positions between two corners the filter lets through, in loaded chunks. */
+        std::vector<BlockPos> blocks(const BlockPos &from, const BlockPos &to, const BlockFilter &filter = {}) const;
+
+        /** 0 to 15 as the block shows it, -1 outside the world or in an unloaded chunk. */
+        int32_t lightLevel(const BlockPos &position) const {
+            return detail::api().levelLightLevel(mHandle, position.raw(), 0);
+        }
+
+        int32_t skyLightLevel(const BlockPos &position) const {
+            return detail::api().levelLightLevel(mHandle, position.raw(), 1);
+        }
+
+        /**
+         * Saves the region (at most 64 blocks in x and z) as a structure placeStructure can place, in memory or in
+         * the world. False when the identifier is taken.
+         */
+        bool saveStructure(const std::string &identifier, const BlockPos &from, const BlockPos &to,
+                           bool includeEntities = true, bool saveToWorld = false) const {
+            return detail::api().structureSave(identifier.c_str(), mHandle, from.raw(), to.raw(),
+                                               includeEntities ? 1 : 0, saveToWorld ? 1 : 0) != 0;
+        }
+
+        /** What the block drops broken with the tool (null for a bare hand); empty if the tool cannot harvest it. */
+        std::vector<Item> blockLoot(const BlockPos &position, const Item *tool = nullptr) const;
+
         /** Keeps the chunks between two corners loaded and ticking, with the limits of /tickingarea. */
         bool addTickingArea(const std::string &name, const BlockPos &from, const BlockPos &to,
                             bool preload = false) const {
@@ -345,6 +421,98 @@ namespace falcon {
         for (uint32_t index = 0; index < count && index < handles.size(); ++index)
             result.emplace_back(handles[index]);
         return result;
+    }
+
+    namespace detail {
+        // the C filter points into the names, so it lives no longer than this
+        struct BlockFilterView {
+            explicit BlockFilterView(const BlockFilter &filter) {
+                for (const std::string &type: filter.types)
+                    mTypes.push_back(type.c_str());
+                for (const std::string &tag: filter.tags)
+                    mTags.push_back(tag.c_str());
+                mFilter = FalconBlockFilter{static_cast<uint32_t>(sizeof(FalconBlockFilter)), mTypes.data(),
+                                            static_cast<uint32_t>(mTypes.size()), mTags.data(),
+                                            static_cast<uint32_t>(mTags.size()), filter.exclude ? 1 : 0};
+            }
+
+            BlockFilterView(const BlockFilterView &) = delete;
+            BlockFilterView &operator=(const BlockFilterView &) = delete;
+
+            std::vector<const char *> mTypes;
+            std::vector<const char *> mTags;
+            FalconBlockFilter mFilter{};
+        };
+
+        inline std::vector<Item> adoptAll(const std::vector<FalconItem *> &handles, uint32_t count) {
+            std::vector<Item> items;
+            for (uint32_t index = 0; index < count && index < handles.size(); ++index) {
+                if (std::optional<Item> item = Item::adopt(handles[index]))
+                    items.push_back(std::move(*item));
+            }
+            return items;
+        }
+
+        // a roll is random: the buffer must hold it the first time
+        constexpr uint32_t MAX_LOOT = 256;
+    }
+
+    inline std::vector<Entity> Level::queryEntities(const EntityQuery &query) const {
+        const FalconEntityQuery raw{static_cast<uint32_t>(sizeof(FalconEntityQuery)), query.type.c_str(),
+                                    query.family.c_str(), query.tag.c_str(), query.name.c_str(), query.location.raw(),
+                                    query.radius, static_cast<FalconEntitySort>(query.sort), query.limit,
+                                    query.includeItems ? 1 : 0};
+        std::vector<FalconEntity *> handles(64);
+        uint32_t count = detail::api().levelQueryEntities(mHandle, &raw, handles.data(),
+                                                          static_cast<uint32_t>(handles.size()));
+        if (count > handles.size()) {
+            handles.resize(count);
+            count = detail::api().levelQueryEntities(mHandle, &raw, handles.data(), count);
+        }
+
+        std::vector<Entity> result;
+        for (uint32_t index = 0; index < count && index < handles.size(); ++index)
+            result.emplace_back(handles[index]);
+        return result;
+    }
+
+    inline int64_t Level::fillBlocks(const BlockPos &from, const BlockPos &to, const std::string &name,
+                                     const std::string &statesJson, const BlockFilter &filter) const {
+        const detail::BlockFilterView view(filter);
+        return detail::api().levelFillBlocks(mHandle, from.raw(), to.raw(), name.c_str(), detail::nullable(statesJson),
+                                             &view.mFilter);
+    }
+
+    inline bool Level::cloneBlocks(const BlockPos &from, const BlockPos &to, const BlockPos &destination,
+                                   CloneMode mode, const BlockFilter &filter) const {
+        const detail::BlockFilterView view(filter);
+        return detail::api().levelCloneBlocks(mHandle, from.raw(), to.raw(), destination.raw(),
+                                              static_cast<FalconCloneMode>(mode), &view.mFilter) != 0;
+    }
+
+    inline std::vector<BlockPos> Level::blocks(const BlockPos &from, const BlockPos &to,
+                                               const BlockFilter &filter) const {
+        const detail::BlockFilterView view(filter);
+        std::vector<FalconBlockPos> positions(256);
+        uint32_t count = detail::api().levelGetBlocks(mHandle, from.raw(), to.raw(), &view.mFilter, positions.data(),
+                                                      static_cast<uint32_t>(positions.size()));
+        if (count > positions.size()) {
+            positions.resize(count);
+            count = detail::api().levelGetBlocks(mHandle, from.raw(), to.raw(), &view.mFilter, positions.data(), count);
+        }
+
+        std::vector<BlockPos> result;
+        for (uint32_t index = 0; index < count && index < positions.size(); ++index)
+            result.push_back(BlockPos::from(positions[index]));
+        return result;
+    }
+
+    inline std::vector<Item> Level::blockLoot(const BlockPos &position, const Item *tool) const {
+        std::vector<FalconItem *> handles(detail::MAX_LOOT);
+        const uint32_t count = detail::api().lootFromBlock(mHandle, position.raw(),
+                                                           tool == nullptr ? nullptr : tool->handle(), handles.data(),
+                                                           detail::MAX_LOOT);
+        return detail::adoptAll(handles, count);
     }
 
     inline std::vector<FalconBox> Level::collisionBoxes(const Vec3 &from, const Vec3 &to) const {

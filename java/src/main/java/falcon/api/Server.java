@@ -342,6 +342,43 @@ public final class Server {
         return new Recipes(mContext);
     }
 
+    /** Memory and world structures go; pack ones stay. */
+    public boolean deleteStructure(String identifier) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().structureDelete(Interop.text(arena, identifier)) != 0;
+        }
+    }
+
+    /** Every memory, world and pack structure. */
+    public List<String> structures() {
+        int count = api().structureCount();
+        List<String> ids = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            ids.add(Interop.string(api().structureId(index)));
+        }
+        return ids;
+    }
+
+    /** Rolls a loot table such as loot_tables/chests/simple_dungeon; the tool may be null for the bare hand. */
+    public List<Item> lootFromTable(String table, Item tool) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment items = arena.allocate(ValueLayout.ADDRESS, Level.MAX_LOOT);
+            int count = api().lootFromTable(Interop.text(arena, table),
+                    tool == null ? MemorySegment.NULL : tool.handle(), items, Level.MAX_LOOT);
+            return Level.adoptAll(items, count);
+        }
+    }
+
+    /** What an entity type drops when killed. */
+    public List<Item> lootFromEntityType(String type, Item tool) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment items = arena.allocate(ValueLayout.ADDRESS, Level.MAX_LOOT);
+            int count = api().lootFromEntityType(Interop.text(arena, type),
+                    tool == null ? MemorySegment.NULL : tool.handle(), items, Level.MAX_LOOT);
+            return Level.adoptAll(items, count);
+        }
+    }
+
     private static NativeApi api() {
         return Interop.api();
     }

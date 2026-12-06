@@ -582,6 +582,141 @@ typedef struct FalconBox {
     FalconVec3 max;
 } FalconBox;
 
+/* what entityState asks; JUMPING and EMOTING are always 0 for an entity that is not a player */
+typedef uint32_t FalconEntityState;
+#define FALCON_ENTITY_STATE_SNEAKING 0u
+#define FALCON_ENTITY_STATE_SPRINTING 1u
+#define FALCON_ENTITY_STATE_SWIMMING 2u
+#define FALCON_ENTITY_STATE_GLIDING 3u
+#define FALCON_ENTITY_STATE_ON_GROUND 4u
+#define FALCON_ENTITY_STATE_IN_WATER 5u
+#define FALCON_ENTITY_STATE_SLEEPING 6u
+#define FALCON_ENTITY_STATE_CLIMBING 7u
+#define FALCON_ENTITY_STATE_FALLING 8u
+#define FALCON_ENTITY_STATE_JUMPING 9u
+#define FALCON_ENTITY_STATE_EMOTING 10u
+
+typedef uint32_t FalconEntitySort;
+#define FALCON_ENTITY_SORT_NONE 0u
+#define FALCON_ENTITY_SORT_NEAREST 1u
+#define FALCON_ENTITY_SORT_FARTHEST 2u
+
+/* levelQueryEntities: every set filter must match. Strings are exact, NULL or "" leave the filter out; a type
+   without a namespace is a minecraft one. location is only read for radius and sort */
+typedef struct FalconEntityQuery {
+    /* sizeof(FalconEntityQuery) */
+    uint32_t size;
+    const char *type;
+    /* a type family, such as "monster" or "player" */
+    const char *family;
+    const char *tag;
+    /* the name tag, or a player's name */
+    const char *name;
+    FalconVec3 location;
+    /* < 0 for no distance limit */
+    double radius;
+    FalconEntitySort sort;
+    /* 0 for every match; with a sort, the nearest or farthest ones */
+    uint32_t limit;
+    /* dropped item entities are left out unless set */
+    int32_t includeItems;
+} FalconEntityQuery;
+
+/* a block passes when it is one of the types or has one of the tags; exclude turns that around. Empty lists
+   (and a NULL filter) let every block through. A type without a namespace is a minecraft one */
+typedef struct FalconBlockFilter {
+    /* sizeof(FalconBlockFilter) */
+    uint32_t size;
+    const char *const *types;
+    uint32_t typeCount;
+    const char *const *tags;
+    uint32_t tagCount;
+    int32_t exclude;
+} FalconBlockFilter;
+
+/* COPY refuses overlapping regions, FORCE copies anyway, MOVE leaves air behind */
+typedef uint32_t FalconCloneMode;
+#define FALCON_CLONE_COPY 0u
+#define FALCON_CLONE_FORCE 1u
+#define FALCON_CLONE_MOVE 2u
+
+typedef uint32_t FalconTextKind;
+#define FALCON_TEXT_POPUP 0u
+#define FALCON_TEXT_TIP 1u
+
+/* the game's HUD element numbers */
+typedef uint32_t FalconHudElement;
+#define FALCON_HUD_PAPER_DOLL 0u
+#define FALCON_HUD_ARMOR 1u
+#define FALCON_HUD_TOOL_TIPS 2u
+#define FALCON_HUD_TOUCH_CONTROLS 3u
+#define FALCON_HUD_CROSSHAIR 4u
+#define FALCON_HUD_HOTBAR 5u
+#define FALCON_HUD_HEALTH 6u
+#define FALCON_HUD_PROGRESS_BAR 7u
+#define FALCON_HUD_HUNGER 8u
+#define FALCON_HUD_AIR_BUBBLES 9u
+#define FALCON_HUD_HORSE_HEALTH 10u
+#define FALCON_HUD_STATUS_EFFECTS 11u
+#define FALCON_HUD_ITEM_TEXT 12u
+
+typedef uint32_t FalconCameraShake;
+#define FALCON_CAMERA_SHAKE_POSITIONAL 0u
+#define FALCON_CAMERA_SHAKE_ROTATIONAL 1u
+
+/* the game's input permission categories */
+typedef uint32_t FalconInputPermission;
+#define FALCON_INPUT_CAMERA 1u
+#define FALCON_INPUT_MOVEMENT 2u
+#define FALCON_INPUT_LATERAL_MOVEMENT 4u
+#define FALCON_INPUT_SNEAK 5u
+#define FALCON_INPUT_JUMP 6u
+#define FALCON_INPUT_MOUNT 7u
+#define FALCON_INPUT_DISMOUNT 8u
+#define FALCON_INPUT_MOVE_FORWARD 9u
+#define FALCON_INPUT_MOVE_BACKWARD 10u
+#define FALCON_INPUT_MOVE_LEFT 11u
+#define FALCON_INPUT_MOVE_RIGHT 12u
+
+typedef uint32_t FalconInputMode;
+#define FALCON_INPUT_MODE_UNKNOWN 0u
+#define FALCON_INPUT_MODE_KEYBOARD_AND_MOUSE 1u
+#define FALCON_INPUT_MODE_TOUCH 2u
+#define FALCON_INPUT_MODE_GAMEPAD 3u
+#define FALCON_INPUT_MODE_MOTION_CONTROLLER 4u
+
+typedef uint32_t FalconInputButton;
+#define FALCON_BUTTON_JUMP 0u
+#define FALCON_BUTTON_SNEAK 1u
+
+typedef uint32_t FalconExperience;
+/* all the experience the player holds now */
+#define FALCON_XP_TOTAL 0u
+/* what the current level holds so far */
+#define FALCON_XP_AT_LEVEL 1u
+/* what the current level needs in all to reach the next */
+#define FALCON_XP_FOR_NEXT_LEVEL 2u
+
+/* what goes around a player's name and before their messages in chat; empty for none */
+typedef uint32_t FalconChatStyle;
+#define FALCON_CHAT_NAME_PREFIX 0u
+#define FALCON_CHAT_NAME_SUFFIX 1u
+#define FALCON_CHAT_MESSAGE_PREFIX 2u
+
+typedef uint32_t FalconItemFlag;
+#define FALCON_ITEM_UNBREAKABLE 0u
+#define FALCON_ITEM_KEEP_ON_DEATH 1u
+
+typedef uint32_t FalconItemLock;
+#define FALCON_ITEM_LOCK_NONE 0u
+#define FALCON_ITEM_LOCK_SLOT 1u
+#define FALCON_ITEM_LOCK_INVENTORY 2u
+
+/* the blocks an adventure mode player may place the item on, or break with it */
+typedef uint32_t FalconItemBlockList;
+#define FALCON_ITEM_CAN_PLACE_ON 0u
+#define FALCON_ITEM_CAN_DESTROY 1u
+
 #define FALCON_API_PLAYER_COMPATIBILITY 1
 #define FALCON_API_ENTITY_MAX_HEALTH 1
 #define FALCON_API_RESOURCE_PACKS 1
@@ -590,6 +725,7 @@ typedef struct FalconBox {
 #define FALCON_API_ENTITY_TELEPORT_DETAILS 1
 #define FALCON_API_WORLD_SPAWN_POSITION 1
 #define FALCON_API_RESOURCE_PACK_OFFER 1
+#define FALCON_API_SCRIPT_PARITY 1
 
 typedef struct FalconResourcePackDescriptor {
     /* zip bytes (including manifest.json) and optional Bedrock encryption key */
@@ -1142,6 +1278,123 @@ typedef struct FalconServerApi {
     /* The player's body scale. Setting it updates dimensions and synchronizes current and future viewers. */
     float (*playerScale)(FalconPlayer *player);
     int (*playerSetScale)(FalconPlayer *player, float scale);
+
+    /* Main thread. The entities and spawned players of the level the query matches; writes at most capacity of
+       them and gives how many matched. 0 for a NULL query or one with a smaller size */
+    uint32_t (*levelQueryEntities)(FalconLevel *level, const FalconEntityQuery *query, FalconEntity **entities,
+                                   uint32_t capacity);
+    /* 1 or 0; -1 for an unknown state */
+    int (*entityState)(FalconEntity *entity, FalconEntityState state);
+    /* Main thread. The corners in any order, every chunk loaded, less than 65536 blocks across in x and z; filter:
+       the blocks replaced, NULL for all. Block entities are not created. The blocks set, -1 when nothing could be
+       (unknown block, outside the world, unloaded chunk, region too large) */
+    int64_t (*levelFillBlocks)(FalconLevel *level, FalconBlockPos from, FalconBlockPos to, const char *name,
+                               const char *statesJson, const FalconBlockFilter *filter);
+    /* Main thread. Copies the region to the one whose lower corner is destination, block entities included;
+       filter: the blocks copied, NULL for all. 0 when the source is not loaded or too large (as for fill), or COPY
+       overlaps */
+    int (*levelCloneBlocks)(FalconLevel *level, FalconBlockPos from, FalconBlockPos to, FalconBlockPos destination,
+                            FalconCloneMode mode, const FalconBlockFilter *filter);
+    /* Main thread. The positions the filter lets through, in loaded chunks only (0 for a region too large, as for
+       fill); writes at most capacity of them and gives how many there are */
+    uint32_t (*levelGetBlocks)(FalconLevel *level, FalconBlockPos from, FalconBlockPos to,
+                               const FalconBlockFilter *filter, FalconBlockPos *positions, uint32_t capacity);
+    /* 0 to 15, as the block shows it (sky = 0) or the sky light alone (sky = 1); -1 outside the world or in an
+       unloaded chunk */
+    int32_t (*levelLightLevel)(FalconLevel *level, FalconBlockPos position, int sky);
+    /* Main thread. Saves the region as a structure, in memory or in the world (saveToWorld = 1); entities come
+       along when asked. A region at most 64 blocks in x and z. 0 when the identifier is taken or invalid, or the
+       region is unloaded or too large. levelPlaceStructure places it */
+    int (*structureSave)(const char *identifier, FalconLevel *level, FalconBlockPos from, FalconBlockPos to,
+                         int includeEntities, int saveToWorld);
+    /* memory and world structures go; pack ones stay */
+    int (*structureDelete)(const char *identifier);
+    /* memory, world and pack structures, each once; structureId reads the list the last structureCount took */
+    uint32_t (*structureCount)(void);
+    const char *(*structureId)(uint32_t index);
+    /* Main thread. Rolls a loot table (a path such as "loot_tables/chests/simple_dungeon", the folder and the
+       ".json" optional), the drops of a block or of an entity type; tool may be NULL for the bare hand. Writes owned items, at most capacity of them, and gives
+       how many were rolled: the rest are dropped. 0 for an unknown table or a tool that cannot harvest the block */
+    uint32_t (*lootFromTable)(const char *table, FalconItem *tool, FalconItem **items, uint32_t capacity);
+    uint32_t (*lootFromBlock)(FalconLevel *level, FalconBlockPos position, FalconItem *tool, FalconItem **items,
+                              uint32_t capacity);
+    uint32_t (*lootFromEntityType)(const char *type, FalconItem *tool, FalconItem **items, uint32_t capacity);
+    /* the times are ticks; an empty title clears it */
+    int (*playerSendTitleTimed)(FalconPlayer *player, const char *title, const char *subtitle, int32_t fadeIn,
+                                int32_t stay, int32_t fadeOut);
+    int (*playerSendText)(FalconPlayer *player, FalconTextKind kind, const char *message);
+    int (*playerSendToast)(FalconPlayer *player, const char *title, const char *message);
+    /* elements NULL for every element; visible = 1 gives them back */
+    int (*playerSetHudVisible)(FalconPlayer *player, int visible, const FalconHudElement *elements, uint32_t count);
+    int (*playerIsHudElementHidden)(FalconPlayer *player, FalconHudElement element);
+    /* the fog stack, 16 entries at most; a NULL tag files the entry as untagged. The new entry's index, -1 when
+       the identifier is invalid or the stack is full */
+    int32_t (*playerPushFog)(FalconPlayer *player, const char *fogId, const char *tag);
+    /* the topmost entry with the tag (any entry for NULL) goes; its identifier, NULL when none did */
+    const char *(*playerPopFog)(FalconPlayer *player, const char *tag);
+    /* every entry with the tag goes, the whole stack for NULL */
+    int (*playerRemoveFog)(FalconPlayer *player, const char *tag);
+    /* a preset camera at an optional location looking at a location or an entity (one of them) */
+    int (*playerSetCameraFacing)(FalconPlayer *player, const char *preset, const FalconVec3 *location,
+                                 const FalconVec3 *facingLocation, FalconEntity *facingEntity, float easeTime,
+                                 FalconCameraEase ease);
+    /* 30 to 110 degrees; 0 gives the player's own field of view back */
+    int (*playerSetCameraFov)(FalconPlayer *player, float fov, float easeTime, FalconCameraEase ease);
+    /* intensity above 0, at most 4; seconds above 0 */
+    int (*playerShakeCamera)(FalconPlayer *player, float intensity, float seconds, FalconCameraShake type);
+    int (*playerStopCameraShake)(FalconPlayer *player);
+    /* NULL detaches the camera */
+    int (*playerAttachCamera)(FalconPlayer *player, FalconEntity *entity);
+    int (*playerSetInputPermission)(FalconPlayer *player, FalconInputPermission category, int enabled);
+    /* 1 or 0; -1 for an unknown category */
+    int (*playerInputPermission)(FalconPlayer *player, FalconInputPermission category);
+    /* volume 0 or more, fade in seconds; queue = 1 plays it after the current track */
+    int (*playerPlayMusic)(FalconPlayer *player, const char *track, float volume, float fade, int loop, int queue);
+    int (*playerStopMusic)(FalconPlayer *player, float fade);
+    int (*itemFlag)(FalconItem *item, FalconItemFlag flag);
+    int (*itemSetFlag)(FalconItem *item, FalconItemFlag flag, int value);
+    FalconItemLock (*itemLockMode)(FalconItem *item);
+    int (*itemSetLockMode)(FalconItem *item, FalconItemLock mode);
+    uint32_t (*itemBlockListCount)(FalconItem *item, FalconItemBlockList list);
+    const char *(*itemBlockListAt)(FalconItem *item, FalconItemBlockList list, uint32_t index);
+    /* replaces the list; 0 and no change when a block is unknown */
+    int (*itemSetBlockList)(FalconItem *item, FalconItemBlockList list, const char *const *blocks, uint32_t count);
+    /* 0xRRGGBB, -1 for none */
+    int64_t (*itemDyeColor)(FalconItem *item);
+    /* -1 clears it */
+    int (*itemSetDyeColor)(FalconItem *item, int64_t color);
+    /* whether an enchanting table or an anvil would accept it: the item takes it, at that level, beside the ones
+       it has */
+    int (*itemCanEnchant)(FalconItem *item, uint32_t enchantment, int32_t level);
+    /* an event of the entity's definition, such as "minecraft:become_angry"; 0 for an entity that has none */
+    int (*entityTriggerEvent)(FalconEntity *entity, const char *event);
+    /* an entity property as text: a number, "true"/"false" or the enum value; NULL when the entity lacks it */
+    const char *(*entityProperty)(FalconEntity *entity, const char *name);
+    /* the value as entityProperty gives it; 0 for an unknown property, a wrong type or a value out of bounds */
+    int (*entitySetProperty)(FalconEntity *entity, const char *name, const char *value);
+    int (*entityResetProperty)(FalconEntity *entity, const char *name);
+    int (*entityApplyImpulse)(FalconEntity *entity, FalconVec3 impulse);
+    /* x and z the horizontal push, vertical the upward speed it ends with */
+    int (*entityApplyKnockback)(FalconEntity *entity, double x, double z, double vertical);
+    /* turns the entity, a player from its eyes, towards the point */
+    int (*entityLookAt)(FalconEntity *entity, FalconVec3 target);
+    int (*entitySetRotation)(FalconEntity *entity, float pitch, float yaw);
+    /* an animation of the entity's resource pack, such as "animation.player.wave" */
+    int (*entityPlayAnimation)(FalconEntity *entity, const char *animation);
+    /* runs a command as the entity, where it is; how many targets it worked on, -1 for a syntax, permission or
+       unknown command error */
+    int32_t (*entityExecuteCommand)(FalconEntity *entity, const char *commandLine);
+    FalconInputMode (*playerInputMode)(FalconPlayer *player);
+    int (*playerButtonPressed)(FalconPlayer *player, FalconInputButton button);
+    /* the movement input, each axis in [-1, 1] */
+    int (*playerMovementVector)(FalconPlayer *player, float *x, float *y);
+    int32_t (*playerExperience)(FalconPlayer *player, FalconExperience which);
+    /* the new total */
+    int32_t (*playerAddExperience)(FalconPlayer *player, int32_t amount);
+    /* the new level */
+    int32_t (*playerAddLevels)(FalconPlayer *player, int32_t levels);
+    const char *(*playerChatStyle)(FalconPlayer *player, FalconChatStyle field);
+    int (*playerSetChatStyle)(FalconPlayer *player, FalconChatStyle field, const char *value);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

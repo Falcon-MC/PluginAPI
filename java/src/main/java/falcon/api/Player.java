@@ -514,6 +514,176 @@ public final class Player {
         return api().playerPing(mHandle);
     }
 
+    /** Times in ticks; an empty title clears it, an empty subtitle sends none. */
+    public boolean sendTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSendTitleTimed(mHandle, Interop.text(arena, title),
+                    Interop.nullableText(arena, subtitle), fadeIn, stay, fadeOut) != 0;
+        }
+    }
+
+    public boolean sendText(TextKind kind, String message) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSendText(mHandle, kind.value(), Interop.text(arena, message)) != 0;
+        }
+    }
+
+    public boolean sendToast(String title, String message) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSendToast(mHandle, Interop.text(arena, title), Interop.text(arena, message)) != 0;
+        }
+    }
+
+    /** Hides or gives back the listed HUD elements; none listed means all of them. */
+    public boolean setHudVisible(boolean visible, HudElement... elements) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment list = MemorySegment.NULL;
+            if (elements.length > 0) {
+                list = arena.allocate(ValueLayout.JAVA_INT, elements.length);
+                for (int index = 0; index < elements.length; index++) {
+                    list.setAtIndex(ValueLayout.JAVA_INT, index, elements[index].value());
+                }
+            }
+            return api().playerSetHudVisible(mHandle, visible ? 1 : 0, list, elements.length) != 0;
+        }
+    }
+
+    public boolean isHudElementHidden(HudElement element) {
+        return api().playerIsHudElementHidden(mHandle, element.value()) != 0;
+    }
+
+    /** Pushes a fog on the player's fog stack (16 at most); the entry's index, -1 when refused. */
+    public int pushFog(String fogId, String tag) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerPushFog(mHandle, Interop.text(arena, fogId), Interop.nullableText(arena, tag));
+        }
+    }
+
+    /** Pops the topmost fog with the tag, any fog for an empty tag. */
+    public Optional<String> popFog(String tag) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment fog = api().playerPopFog(mHandle, Interop.nullableText(arena, tag));
+            return Interop.isNull(fog) ? Optional.empty() : Optional.of(Interop.string(fog));
+        }
+    }
+
+    /** Removes every fog with the tag, the whole stack for an empty tag. */
+    public boolean removeFog(String tag) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerRemoveFog(mHandle, Interop.nullableText(arena, tag)) != 0;
+        }
+    }
+
+    /** A preset camera at an optional position (null for none) looking at a point. */
+    public boolean setCameraFacing(String preset, Vec3 facing, Vec3 position, float easeTime, CameraEase ease) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSetCameraFacing(mHandle, Interop.text(arena, preset),
+                    position == null ? MemorySegment.NULL : Interop.vec3(arena, position), Interop.vec3(arena, facing),
+                    MemorySegment.NULL, easeTime, ease.value()) != 0;
+        }
+    }
+
+    /** A preset camera at an optional position (null for none) looking at an entity. */
+    public boolean setCameraFacing(String preset, Entity facing, Vec3 position, float easeTime, CameraEase ease) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSetCameraFacing(mHandle, Interop.text(arena, preset),
+                    position == null ? MemorySegment.NULL : Interop.vec3(arena, position), MemorySegment.NULL,
+                    facing.handle(), easeTime, ease.value()) != 0;
+        }
+    }
+
+    /** 30 to 110 degrees; 0 gives the player's own field of view back. */
+    public boolean setCameraFov(float fov, float easeTime, CameraEase ease) {
+        return api().playerSetCameraFov(mHandle, fov, easeTime, ease.value()) != 0;
+    }
+
+    /** Intensity in (0, 4], seconds above 0. */
+    public boolean shakeCamera(float intensity, float seconds, CameraShake type) {
+        return api().playerShakeCamera(mHandle, intensity, seconds, type.value()) != 0;
+    }
+
+    public boolean stopCameraShake() {
+        return api().playerStopCameraShake(mHandle) != 0;
+    }
+
+    /** Null detaches the camera. */
+    public boolean attachCamera(Entity entity) {
+        return api().playerAttachCamera(mHandle, entity == null ? MemorySegment.NULL : entity.handle()) != 0;
+    }
+
+    public boolean setInputPermission(InputPermission category, boolean enabled) {
+        return api().playerSetInputPermission(mHandle, category.value(), enabled ? 1 : 0) != 0;
+    }
+
+    public boolean inputPermission(InputPermission category) {
+        return api().playerInputPermission(mHandle, category.value()) == 1;
+    }
+
+    /** Plays a music track, or queues it after the current one; fade in seconds. */
+    public boolean playMusic(String track, float volume, float fade, boolean loop, boolean queue) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerPlayMusic(mHandle, Interop.text(arena, track), volume, fade, loop ? 1 : 0,
+                    queue ? 1 : 0) != 0;
+        }
+    }
+
+    public boolean stopMusic(float fade) {
+        return api().playerStopMusic(mHandle, fade) != 0;
+    }
+
+    public InputMode inputMode() {
+        return InputMode.of(api().playerInputMode(mHandle));
+    }
+
+    public boolean buttonPressed(InputButton button) {
+        return api().playerButtonPressed(mHandle, button.value()) != 0;
+    }
+
+    /** The movement input as x then y, each in [-1, 1]. */
+    public float[] movementVector() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment x = arena.allocate(ValueLayout.JAVA_FLOAT);
+            MemorySegment y = arena.allocate(ValueLayout.JAVA_FLOAT);
+            api().playerMovementVector(mHandle, x, y);
+            return new float[]{x.get(ValueLayout.JAVA_FLOAT, 0), y.get(ValueLayout.JAVA_FLOAT, 0)};
+        }
+    }
+
+    /** All the experience the player holds now. */
+    public int totalXp() {
+        return api().playerExperience(mHandle, FalconAbi.XP_TOTAL);
+    }
+
+    /** What the current level holds so far. */
+    public int xpAtLevel() {
+        return api().playerExperience(mHandle, FalconAbi.XP_AT_LEVEL);
+    }
+
+    /** What the current level needs in all to reach the next. */
+    public int xpForNextLevel() {
+        return api().playerExperience(mHandle, FalconAbi.XP_FOR_NEXT_LEVEL);
+    }
+
+    /** The new total. */
+    public int addXp(int amount) {
+        return api().playerAddExperience(mHandle, amount);
+    }
+
+    /** The new level. */
+    public int addLevels(int levels) {
+        return api().playerAddLevels(mHandle, levels);
+    }
+
+    public String chatStyle(ChatStyle field) {
+        return Interop.string(api().playerChatStyle(mHandle, field.value()));
+    }
+
+    public boolean setChatStyle(ChatStyle field, String value) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSetChatStyle(mHandle, field.value(), Interop.text(arena, value)) != 0;
+        }
+    }
+
     public MemorySegment handle() {
         return mHandle;
     }

@@ -395,6 +395,74 @@ public final class Entity {
         return api().entitySetMaxHealth(mHandle, maximum) != 0;
     }
 
+    public boolean is(EntityState state) {
+        return api().entityState(mHandle, state.value()) == 1;
+    }
+
+    /** Fires an event of the entity's definition, such as minecraft:become_angry. */
+    public boolean triggerEvent(String event) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityTriggerEvent(mHandle, Interop.text(arena, event)) != 0;
+        }
+    }
+
+    /** An entity property as text: a number, "true"/"false" or the enum value. */
+    public Optional<String> property(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment value = api().entityProperty(mHandle, Interop.text(arena, name));
+            return Interop.isNull(value) ? Optional.empty() : Optional.of(Interop.string(value));
+        }
+    }
+
+    /** The value as {@link #property} gives it; false for an unknown property, a wrong type or out of bounds. */
+    public boolean setProperty(String name, String value) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entitySetProperty(mHandle, Interop.text(arena, name), Interop.text(arena, value)) != 0;
+        }
+    }
+
+    public boolean resetProperty(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityResetProperty(mHandle, Interop.text(arena, name)) != 0;
+        }
+    }
+
+    public boolean applyImpulse(Vec3 impulse) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityApplyImpulse(mHandle, Interop.vec3(arena, impulse)) != 0;
+        }
+    }
+
+    /** x and z push the entity sideways; vertical is the upward speed it ends with. */
+    public boolean applyKnockback(double x, double z, double vertical) {
+        return api().entityApplyKnockback(mHandle, x, z, vertical) != 0;
+    }
+
+    /** Turns the entity, a player from its eyes, towards the point. */
+    public boolean lookAt(Vec3 target) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityLookAt(mHandle, Interop.vec3(arena, target)) != 0;
+        }
+    }
+
+    public boolean setRotation(float pitch, float yaw) {
+        return api().entitySetRotation(mHandle, pitch, yaw) != 0;
+    }
+
+    /** Plays an animation of the entity's resource pack, such as animation.player.wave. */
+    public boolean playAnimation(String animation) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityPlayAnimation(mHandle, Interop.text(arena, animation)) != 0;
+        }
+    }
+
+    /** Runs a command as the entity; how many targets it worked on, -1 for a command error. */
+    public int executeCommand(String commandLine) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityExecuteCommand(mHandle, Interop.text(arena, commandLine));
+        }
+    }
+
     public MemorySegment handle() {
         return mHandle;
     }
