@@ -337,6 +337,50 @@ interface players {
     /// The body scale; 1 is the normal size.
     player-scale: func(player: player) -> f32;
     player-set-scale: func(player: player, scale: f32) -> bool;
+
+    /// The times are ticks; an empty title clears it.
+    player-send-title-timed: func(player: player, title: string, subtitle: option<string>, fade-in: s32, stay: s32,
+                                  fade-out: s32) -> bool;
+    /// `kind`: one of the `FALCON_TEXT_*` values.
+    player-send-text: func(player: player, kind: u32, message: string) -> bool;
+    player-send-toast: func(player: player, title: string, message: string) -> bool;
+    /// `elements`: `FALCON_HUD_*` values, `none` for every element; `visible` gives them back.
+    player-set-hud-visible: func(player: player, visible: bool, elements: option<list<u32>>) -> bool;
+    player-is-hud-element-hidden: func(player: player, element: u32) -> bool;
+    /// The new entry's index, -1 when the identifier is invalid or the stack is full.
+    player-push-fog: func(player: player, fog-id: string, tag: option<string>) -> s32;
+    player-pop-fog: func(player: player, tag: option<string>) -> option<string>;
+    player-remove-fog: func(player: player, tag: option<string>) -> bool;
+    /// One of `facing-location` and `facing-entity`.
+    player-set-camera-facing: func(player: player, preset: string, location: option<vec3>,
+                                   facing-location: option<vec3>, facing-entity: option<entity>, ease-time: f32,
+                                   ease: u32) -> bool;
+    /// 30 to 110 degrees; 0 gives the player's own field of view back.
+    player-set-camera-fov: func(player: player, fov: f32, ease-time: f32, ease: u32) -> bool;
+    /// `kind`: one of the `FALCON_CAMERA_SHAKE_*` values.
+    player-shake-camera: func(player: player, intensity: f32, seconds: f32, kind: u32) -> bool;
+    player-stop-camera-shake: func(player: player) -> bool;
+    /// `none` detaches the camera.
+    player-attach-camera: func(player: player, entity: option<entity>) -> bool;
+    /// `category`: one of the `FALCON_INPUT_*` permission values.
+    player-set-input-permission: func(player: player, category: u32, enabled: bool) -> bool;
+    /// 1 or 0, -1 for an unknown category.
+    player-input-permission: func(player: player, category: u32) -> s32;
+    player-play-music: func(player: player, track: string, volume: f32, fade: f32, loop: bool, queue: bool) -> bool;
+    player-stop-music: func(player: player, fade: f32) -> bool;
+    /// One of the `FALCON_INPUT_MODE_*` values.
+    player-input-mode: func(player: player) -> u32;
+    /// `button`: one of the `FALCON_BUTTON_*` values.
+    player-button-pressed: func(player: player, button: u32) -> bool;
+    /// The movement input, x then y, each in [-1, 1].
+    player-movement-vector: func(player: player) -> option<tuple<f32, f32>>;
+    /// `which`: one of the `FALCON_XP_*` values.
+    player-experience: func(player: player, which: u32) -> s32;
+    player-add-experience: func(player: player, amount: s32) -> s32;
+    player-add-levels: func(player: player, levels: s32) -> s32;
+    /// `field`: one of the `FALCON_CHAT_*` values.
+    player-chat-style: func(player: player, field: u32) -> option<string>;
+    player-set-chat-style: func(player: player, field: u32, value: string) -> bool;
 }
 
 interface entities {
@@ -416,6 +460,21 @@ interface entities {
     /// Ticks before a dropped item can be picked up.
     item-entity-pickup-delay: func(entity: entity) -> s32;
     item-entity-set-pickup-delay: func(entity: entity, ticks: s32);
+
+    /// `state`: one of the `FALCON_ENTITY_STATE_*` values; 1 or 0, -1 for an unknown state.
+    entity-state: func(entity: entity, state: u32) -> s32;
+    entity-trigger-event: func(entity: entity, event: string) -> bool;
+    /// A number, "true"/"false" or the enum value.
+    entity-property: func(entity: entity, name: string) -> option<string>;
+    entity-set-property: func(entity: entity, name: string, value: string) -> bool;
+    entity-reset-property: func(entity: entity, name: string) -> bool;
+    entity-apply-impulse: func(entity: entity, impulse: vec3) -> bool;
+    entity-apply-knockback: func(entity: entity, x: f64, z: f64, vertical: f64) -> bool;
+    entity-look-at: func(entity: entity, target: vec3) -> bool;
+    entity-set-rotation: func(entity: entity, pitch: f32, yaw: f32) -> bool;
+    entity-play-animation: func(entity: entity, animation: string) -> bool;
+    /// How many targets the command worked on, -1 for a syntax, permission or unknown command error.
+    entity-execute-command: func(entity: entity, command-line: string) -> s32;
 }
 
 interface levels {
@@ -501,6 +560,48 @@ interface levels {
                            pickup-delay: s32) -> option<entity>;
     /// Loads or generates the chunk now; a new chunk can take a while.
     level-load-chunk: func(level: borrow<level>, chunk-x: s32, chunk-z: s32) -> bool;
+
+    /// `FalconEntityQuery`: empty strings leave a filter out; `radius` < 0 for no distance limit; `sort`: one of
+    /// the `FALCON_ENTITY_SORT_*` values; `limit` 0 for every match.
+    record entity-query {
+        entity-type: string,
+        family: string,
+        tag: string,
+        name: string,
+        location: vec3,
+        radius: f64,
+        sort: u32,
+        limit: u32,
+        include-items: bool,
+    }
+
+    /// `FalconBlockFilter`: empty lists let every block through.
+    record block-filter {
+        types: list<string>,
+        tags: list<string>,
+        exclude: bool,
+    }
+
+    level-query-entities: func(level: borrow<level>, query: entity-query) -> list<entity>;
+    /// An empty `states-json` keeps the block's default states. -1 when nothing could be set.
+    level-fill-blocks: func(level: borrow<level>, low: block-pos, high: block-pos, name: string, states-json: string,
+                            filter: block-filter) -> s64;
+    /// `mode`: one of the `FALCON_CLONE_*` values.
+    level-clone-blocks: func(level: borrow<level>, low: block-pos, high: block-pos, destination: block-pos, mode: u32,
+                             filter: block-filter) -> bool;
+    level-get-blocks: func(level: borrow<level>, low: block-pos, high: block-pos, filter: block-filter)
+        -> list<block-pos>;
+    /// 0 to 15, -1 outside the world or in an unloaded chunk.
+    level-light-level: func(level: borrow<level>, position: block-pos, sky: bool) -> s32;
+    structure-save: func(identifier: string, level: borrow<level>, low: block-pos, high: block-pos,
+                         include-entities: bool, save-to-world: bool) -> bool;
+    structure-delete: func(identifier: string) -> bool;
+    structure-count: func() -> u32;
+    structure-id: func(index: u32) -> option<string>;
+    /// Owned copies; `tool` `none` for the bare hand.
+    loot-from-table: func(table: string, tool: option<borrow<item>>) -> list<item>;
+    loot-from-block: func(level: borrow<level>, position: block-pos, tool: option<borrow<item>>) -> list<item>;
+    loot-from-entity-type: func(entity-type: string, tool: option<borrow<item>>) -> list<item>;
 }
 
 /// The server's scoreboard. A participant is an entity, a player through its entity id, or a fake player by name.
@@ -583,6 +684,22 @@ interface items {
     player-ender-chest-size: func(player: player) -> u32;
     player-ender-chest-item: func(player: player, slot: u32) -> option<item>;
     player-set-ender-chest-item: func(player: player, slot: u32, item: option<borrow<item>>) -> bool;
+
+    /// `flag`: one of the `FALCON_ITEM_UNBREAKABLE` and `FALCON_ITEM_KEEP_ON_DEATH` values.
+    item-flag: func(item: borrow<item>, flag: u32) -> bool;
+    item-set-flag: func(item: borrow<item>, flag: u32, value: bool) -> bool;
+    /// One of the `FALCON_ITEM_LOCK_*` values.
+    item-lock-mode: func(item: borrow<item>) -> u32;
+    item-set-lock-mode: func(item: borrow<item>, mode: u32) -> bool;
+    /// `kind`: `FALCON_ITEM_CAN_PLACE_ON` or `FALCON_ITEM_CAN_DESTROY`.
+    item-block-list-count: func(item: borrow<item>, kind: u32) -> u32;
+    item-block-list-at: func(item: borrow<item>, kind: u32, index: u32) -> option<string>;
+    item-set-block-list: func(item: borrow<item>, kind: u32, blocks: list<string>) -> bool;
+    /// 0xRRGGBB, -1 for none.
+    item-dye-color: func(item: borrow<item>) -> s64;
+    /// -1 clears it.
+    item-set-dye-color: func(item: borrow<item>, color: s64) -> bool;
+    item-can-enchant: func(item: borrow<item>, enchantment: u32, level: s32) -> bool;
 }
 
 interface events {

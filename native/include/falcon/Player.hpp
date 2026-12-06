@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace falcon {
@@ -53,6 +54,65 @@ namespace falcon {
         InBounce = FALCON_CAMERA_EASE_IN_BOUNCE,
         OutBounce = FALCON_CAMERA_EASE_OUT_BOUNCE,
         InOutBounce = FALCON_CAMERA_EASE_IN_OUT_BOUNCE
+    };
+
+    enum class TextKind : uint32_t {
+        Popup = FALCON_TEXT_POPUP,
+        Tip = FALCON_TEXT_TIP
+    };
+
+    enum class HudElement : uint32_t {
+        PaperDoll = FALCON_HUD_PAPER_DOLL,
+        Armor = FALCON_HUD_ARMOR,
+        ToolTips = FALCON_HUD_TOOL_TIPS,
+        TouchControls = FALCON_HUD_TOUCH_CONTROLS,
+        Crosshair = FALCON_HUD_CROSSHAIR,
+        Hotbar = FALCON_HUD_HOTBAR,
+        Health = FALCON_HUD_HEALTH,
+        ProgressBar = FALCON_HUD_PROGRESS_BAR,
+        Hunger = FALCON_HUD_HUNGER,
+        AirBubbles = FALCON_HUD_AIR_BUBBLES,
+        HorseHealth = FALCON_HUD_HORSE_HEALTH,
+        StatusEffects = FALCON_HUD_STATUS_EFFECTS,
+        ItemText = FALCON_HUD_ITEM_TEXT
+    };
+
+    enum class CameraShake : uint32_t {
+        Positional = FALCON_CAMERA_SHAKE_POSITIONAL,
+        Rotational = FALCON_CAMERA_SHAKE_ROTATIONAL
+    };
+
+    enum class InputPermission : uint32_t {
+        Camera = FALCON_INPUT_CAMERA,
+        Movement = FALCON_INPUT_MOVEMENT,
+        LateralMovement = FALCON_INPUT_LATERAL_MOVEMENT,
+        Sneak = FALCON_INPUT_SNEAK,
+        Jump = FALCON_INPUT_JUMP,
+        Mount = FALCON_INPUT_MOUNT,
+        Dismount = FALCON_INPUT_DISMOUNT,
+        MoveForward = FALCON_INPUT_MOVE_FORWARD,
+        MoveBackward = FALCON_INPUT_MOVE_BACKWARD,
+        MoveLeft = FALCON_INPUT_MOVE_LEFT,
+        MoveRight = FALCON_INPUT_MOVE_RIGHT
+    };
+
+    enum class InputMode : uint32_t {
+        Unknown = FALCON_INPUT_MODE_UNKNOWN,
+        KeyboardAndMouse = FALCON_INPUT_MODE_KEYBOARD_AND_MOUSE,
+        Touch = FALCON_INPUT_MODE_TOUCH,
+        Gamepad = FALCON_INPUT_MODE_GAMEPAD,
+        MotionController = FALCON_INPUT_MODE_MOTION_CONTROLLER
+    };
+
+    enum class InputButton : uint32_t {
+        Jump = FALCON_BUTTON_JUMP,
+        Sneak = FALCON_BUTTON_SNEAK
+    };
+
+    enum class ChatStyle : uint32_t {
+        NamePrefix = FALCON_CHAT_NAME_PREFIX,
+        NameSuffix = FALCON_CHAT_NAME_SUFFIX,
+        MessagePrefix = FALCON_CHAT_MESSAGE_PREFIX
     };
 
     struct SkinImage {
@@ -442,6 +502,155 @@ namespace falcon {
             return sendPacket(packetId, reinterpret_cast<const uint8_t *>(data.data()), data.size());
         }
 
+        /** Times in ticks; an empty title clears it, an empty subtitle sends none. */
+        bool sendTitle(const std::string &title, const std::string &subtitle, int32_t fadeIn, int32_t stay,
+                       int32_t fadeOut) const {
+            return detail::api().playerSendTitleTimed(mHandle, title.c_str(), detail::nullable(subtitle), fadeIn, stay,
+                                                      fadeOut) != 0;
+        }
+
+        bool sendText(TextKind kind, const std::string &message) const {
+            return detail::api().playerSendText(mHandle, static_cast<FalconTextKind>(kind), message.c_str()) != 0;
+        }
+
+        bool sendToast(const std::string &title, const std::string &message) const {
+            return detail::api().playerSendToast(mHandle, title.c_str(), message.c_str()) != 0;
+        }
+
+        /** Hides or gives back the listed HUD elements; an empty list means all of them. */
+        bool setHudVisible(bool visible, const std::vector<HudElement> &elements = {}) const {
+            std::vector<FalconHudElement> raw;
+            for (const HudElement element: elements)
+                raw.push_back(static_cast<FalconHudElement>(element));
+            return detail::api().playerSetHudVisible(mHandle, visible ? 1 : 0, raw.empty() ? nullptr : raw.data(),
+                                                     static_cast<uint32_t>(raw.size())) != 0;
+        }
+
+        bool isHudElementHidden(HudElement element) const {
+            return detail::api().playerIsHudElementHidden(mHandle, static_cast<FalconHudElement>(element)) != 0;
+        }
+
+        /** Pushes a fog on the player's fog stack (16 at most); the entry's index, -1 when refused. */
+        int32_t pushFog(const std::string &fogId, const std::string &tag = std::string()) const {
+            return detail::api().playerPushFog(mHandle, fogId.c_str(), detail::nullable(tag));
+        }
+
+        /** Pops the topmost fog with the tag, any fog for an empty tag; the fog popped. */
+        std::optional<std::string> popFog(const std::string &tag = std::string()) const {
+            const char *fog = detail::api().playerPopFog(mHandle, detail::nullable(tag));
+            if (fog == nullptr)
+                return std::nullopt;
+            return std::string(fog);
+        }
+
+        /** Removes every fog with the tag, the whole stack for an empty tag. */
+        bool removeFog(const std::string &tag = std::string()) const {
+            return detail::api().playerRemoveFog(mHandle, detail::nullable(tag)) != 0;
+        }
+
+        /** A preset camera at an optional position looking at a point. */
+        bool setCameraFacing(const std::string &preset, const Vec3 &facing, const std::optional<Vec3> &position = {},
+                             float easeTime = 0.0f, CameraEase ease = CameraEase::Linear) const {
+            const FalconVec3 target = facing.raw();
+            const FalconVec3 at = position ? position->raw() : FalconVec3{};
+            return detail::api().playerSetCameraFacing(mHandle, preset.c_str(), position ? &at : nullptr, &target,
+                                                       nullptr, easeTime, static_cast<FalconCameraEase>(ease)) != 0;
+        }
+
+        /** A preset camera at an optional position looking at an entity. */
+        bool setCameraFacing(const std::string &preset, const Entity &facing, const std::optional<Vec3> &position = {},
+                             float easeTime = 0.0f, CameraEase ease = CameraEase::Linear) const;
+
+        /** 30 to 110 degrees; 0 gives the player's own field of view back. */
+        bool setCameraFov(float fov, float easeTime = 0.0f, CameraEase ease = CameraEase::Linear) const {
+            return detail::api().playerSetCameraFov(mHandle, fov, easeTime, static_cast<FalconCameraEase>(ease)) != 0;
+        }
+
+        /** Intensity in (0, 4], seconds above 0. */
+        bool shakeCamera(float intensity, float seconds, CameraShake type = CameraShake::Positional) const {
+            return detail::api().playerShakeCamera(mHandle, intensity, seconds,
+                                                   static_cast<FalconCameraShake>(type)) != 0;
+        }
+
+        bool stopCameraShake() const {
+            return detail::api().playerStopCameraShake(mHandle) != 0;
+        }
+
+        bool attachCamera(const Entity &entity) const;
+
+        bool detachCamera() const {
+            return detail::api().playerAttachCamera(mHandle, nullptr) != 0;
+        }
+
+        bool setInputPermission(InputPermission category, bool enabled) const {
+            return detail::api().playerSetInputPermission(mHandle, static_cast<FalconInputPermission>(category),
+                                                          enabled ? 1 : 0) != 0;
+        }
+
+        bool inputPermission(InputPermission category) const {
+            return detail::api().playerInputPermission(mHandle, static_cast<FalconInputPermission>(category)) == 1;
+        }
+
+        /** Plays a music track, or queues it after the current one; fade in seconds. */
+        bool playMusic(const std::string &track, float volume = 1.0f, float fade = 0.0f, bool loop = false,
+                       bool queue = false) const {
+            return detail::api().playerPlayMusic(mHandle, track.c_str(), volume, fade, loop ? 1 : 0,
+                                                 queue ? 1 : 0) != 0;
+        }
+
+        bool stopMusic(float fade = 0.0f) const {
+            return detail::api().playerStopMusic(mHandle, fade) != 0;
+        }
+
+        InputMode inputMode() const {
+            return static_cast<InputMode>(detail::api().playerInputMode(mHandle));
+        }
+
+        bool buttonPressed(InputButton button) const {
+            return detail::api().playerButtonPressed(mHandle, static_cast<FalconInputButton>(button)) != 0;
+        }
+
+        /** The movement input as x then y, each in [-1, 1]. */
+        std::pair<float, float> movementVector() const {
+            float x = 0.0f;
+            float y = 0.0f;
+            detail::api().playerMovementVector(mHandle, &x, &y);
+            return {x, y};
+        }
+
+        /** All the experience the player holds now. */
+        int32_t totalXp() const {
+            return detail::api().playerExperience(mHandle, FALCON_XP_TOTAL);
+        }
+
+        /** What the current level holds so far. */
+        int32_t xpAtLevel() const {
+            return detail::api().playerExperience(mHandle, FALCON_XP_AT_LEVEL);
+        }
+
+        /** What the current level needs in all to reach the next. */
+        int32_t xpForNextLevel() const {
+            return detail::api().playerExperience(mHandle, FALCON_XP_FOR_NEXT_LEVEL);
+        }
+
+        /** The new total. */
+        int32_t addXp(int32_t amount) const {
+            return detail::api().playerAddExperience(mHandle, amount);
+        }
+
+        /** The new level. */
+        int32_t addLevels(int32_t levels) const {
+            return detail::api().playerAddLevels(mHandle, levels);
+        }
+
+        std::string chatStyle(ChatStyle field) const {
+            return detail::text(detail::api().playerChatStyle(mHandle, static_cast<FalconChatStyle>(field)));
+        }
+
+        bool setChatStyle(ChatStyle field, const std::string &value) const {
+            return detail::api().playerSetChatStyle(mHandle, static_cast<FalconChatStyle>(field), value.c_str()) != 0;
+        }
+
         FalconPlayer *handle() const {
             return mHandle;
         }
@@ -467,5 +676,16 @@ namespace falcon {
 
     inline bool Player::setSpawnPoint(const Level &level, const BlockPos &position) const {
         return detail::api().playerSetSpawnPoint(mHandle, level.handle(), position.raw()) != 0;
+    }
+
+    inline bool Player::setCameraFacing(const std::string &preset, const Entity &facing,
+                                        const std::optional<Vec3> &position, float easeTime, CameraEase ease) const {
+        const FalconVec3 at = position ? position->raw() : FalconVec3{};
+        return detail::api().playerSetCameraFacing(mHandle, preset.c_str(), position ? &at : nullptr, nullptr,
+                                                   facing.handle(), easeTime, static_cast<FalconCameraEase>(ease)) != 0;
+    }
+
+    inline bool Player::attachCamera(const Entity &entity) const {
+        return detail::api().playerAttachCamera(mHandle, entity.handle()) != 0;
     }
 }

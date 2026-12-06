@@ -427,6 +427,149 @@ public final class Level {
         return result;
     }
 
+    /** The entities and players the query matches. */
+    public List<Entity> queryEntities(EntityQuery query) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment raw = arena.allocate(FalconAbi.EntityQuery.LAYOUT);
+            raw.set(ValueLayout.JAVA_INT, FalconAbi.EntityQuery.SIZE, (int) FalconAbi.EntityQuery.LAYOUT.byteSize());
+            raw.set(ValueLayout.ADDRESS, FalconAbi.EntityQuery.TYPE, Interop.text(arena, query.type()));
+            raw.set(ValueLayout.ADDRESS, FalconAbi.EntityQuery.FAMILY, Interop.text(arena, query.family()));
+            raw.set(ValueLayout.ADDRESS, FalconAbi.EntityQuery.TAG, Interop.text(arena, query.tag()));
+            raw.set(ValueLayout.ADDRESS, FalconAbi.EntityQuery.NAME, Interop.text(arena, query.name()));
+            MemorySegment.copy(Interop.vec3(arena, query.location()), 0, raw, FalconAbi.EntityQuery.LOCATION,
+                    FalconAbi.Vec3.LAYOUT.byteSize());
+            raw.set(ValueLayout.JAVA_DOUBLE, FalconAbi.EntityQuery.RADIUS, query.radius());
+            raw.set(ValueLayout.JAVA_INT, FalconAbi.EntityQuery.SORT, query.sort().value());
+            raw.set(ValueLayout.JAVA_INT, FalconAbi.EntityQuery.LIMIT, query.limit());
+            raw.set(ValueLayout.JAVA_INT, FalconAbi.EntityQuery.INCLUDE_ITEMS, query.includeItems() ? 1 : 0);
+            int capacity = 64;
+            MemorySegment handles = arena.allocate(ValueLayout.ADDRESS, capacity);
+            int count = api().levelQueryEntities(mHandle, raw, handles, capacity);
+            if (count > capacity) {
+                capacity = count;
+                handles = arena.allocate(ValueLayout.ADDRESS, capacity);
+                count = api().levelQueryEntities(mHandle, raw, handles, capacity);
+            }
+            List<Entity> result = new ArrayList<>(Math.max(count, 0));
+            for (int index = 0; index < Math.min(count, capacity); index++) {
+                result.add(new Entity(mContext, handles.getAtIndex(ValueLayout.ADDRESS, index)));
+            }
+            return result;
+        }
+    }
+
+    /**
+     * Sets every block between two corners whose chunks are all loaded; the filter picks the blocks replaced. The
+     * blocks set, -1 when nothing could be. An empty statesJson keeps the default states.
+     */
+    public long fillBlocks(BlockPos from, BlockPos to, String name, String statesJson, BlockFilter filter) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelFillBlocks(mHandle, Interop.blockPos(arena, from), Interop.blockPos(arena, to),
+                    Interop.text(arena, name), Interop.nullableText(arena, statesJson), blockFilter(arena, filter));
+        }
+    }
+
+    public long fillBlocks(BlockPos from, BlockPos to, String name) {
+        return fillBlocks(from, to, name, "", BlockFilter.ANY);
+    }
+
+    /** Copies the region to the one whose lower corner is destination, block entities included. */
+    public boolean cloneBlocks(BlockPos from, BlockPos to, BlockPos destination, CloneMode mode, BlockFilter filter) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelCloneBlocks(mHandle, Interop.blockPos(arena, from), Interop.blockPos(arena, to),
+                    Interop.blockPos(arena, destination), mode.value(), blockFilter(arena, filter)) != 0;
+        }
+    }
+
+    /** The positions between two corners the filter lets through, in loaded chunks. */
+    public List<BlockPos> blocks(BlockPos from, BlockPos to, BlockFilter filter) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment low = Interop.blockPos(arena, from);
+            MemorySegment high = Interop.blockPos(arena, to);
+            MemorySegment raw = blockFilter(arena, filter);
+            int capacity = 256;
+            MemorySegment positions = arena.allocate(FalconAbi.BlockPos.LAYOUT, capacity);
+            int count = api().levelGetBlocks(mHandle, low, high, raw, positions, capacity);
+            if (Integer.compareUnsigned(count, capacity) > 0) {
+                capacity = count;
+                positions = arena.allocate(FalconAbi.BlockPos.LAYOUT, capacity);
+                count = api().levelGetBlocks(mHandle, low, high, raw, positions, capacity);
+            }
+            List<BlockPos> result = new ArrayList<>();
+            long size = FalconAbi.BlockPos.LAYOUT.byteSize();
+            for (int index = 0; index < Math.min(count, capacity); index++) {
+                result.add(Interop.blockPos(positions.asSlice(index * size, size)));
+            }
+            return result;
+        }
+    }
+
+    /** 0 to 15 as the block shows it, -1 outside the world or in an unloaded chunk. */
+    public int lightLevel(BlockPos position) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelLightLevel(mHandle, Interop.blockPos(arena, position), 0);
+        }
+    }
+
+    public int skyLightLevel(BlockPos position) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelLightLevel(mHandle, Interop.blockPos(arena, position), 1);
+        }
+    }
+
+    /** Saves the region (at most 64 blocks in x and z) as a structure; false when the identifier is taken. */
+    public boolean saveStructure(String identifier, BlockPos from, BlockPos to, boolean includeEntities,
+                                 boolean saveToWorld) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().structureSave(Interop.text(arena, identifier), mHandle, Interop.blockPos(arena, from),
+                    Interop.blockPos(arena, to), includeEntities ? 1 : 0, saveToWorld ? 1 : 0) != 0;
+        }
+    }
+
+    /** What the block drops broken with the tool (null for the bare hand); empty when it cannot be harvested. */
+    public List<Item> blockLoot(BlockPos position, Item tool) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment items = arena.allocate(ValueLayout.ADDRESS, MAX_LOOT);
+            int count = api().lootFromBlock(mHandle, Interop.blockPos(arena, position),
+                    tool == null ? MemorySegment.NULL : tool.handle(), items, MAX_LOOT);
+            return adoptAll(items, count);
+        }
+    }
+
+    /** A roll is random: the buffer must hold it the first time. */
+    static final int MAX_LOOT = 256;
+
+    static List<Item> adoptAll(MemorySegment items, int count) {
+        List<Item> result = new ArrayList<>();
+        for (int index = 0; index < Math.min(count, MAX_LOOT); index++) {
+            Item.adopt(items.getAtIndex(ValueLayout.ADDRESS, index)).ifPresent(result::add);
+        }
+        return result;
+    }
+
+    private static MemorySegment blockFilter(Arena arena, BlockFilter filter) {
+        BlockFilter value = filter == null ? BlockFilter.ANY : filter;
+        MemorySegment raw = arena.allocate(FalconAbi.BlockFilter.LAYOUT);
+        raw.set(ValueLayout.JAVA_INT, FalconAbi.BlockFilter.SIZE, (int) FalconAbi.BlockFilter.LAYOUT.byteSize());
+        raw.set(ValueLayout.ADDRESS, FalconAbi.BlockFilter.TYPES, names(arena, value.types()));
+        raw.set(ValueLayout.JAVA_INT, FalconAbi.BlockFilter.TYPE_COUNT, value.types().size());
+        raw.set(ValueLayout.ADDRESS, FalconAbi.BlockFilter.TAGS, names(arena, value.tags()));
+        raw.set(ValueLayout.JAVA_INT, FalconAbi.BlockFilter.TAG_COUNT, value.tags().size());
+        raw.set(ValueLayout.JAVA_INT, FalconAbi.BlockFilter.EXCLUDE, value.exclude() ? 1 : 0);
+        return raw;
+    }
+
+    private static MemorySegment names(Arena arena, List<String> values) {
+        if (values.isEmpty()) {
+            return MemorySegment.NULL;
+        }
+        MemorySegment array = arena.allocate(ValueLayout.ADDRESS, values.size());
+        for (int index = 0; index < values.size(); index++) {
+            array.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, values.get(index)));
+        }
+        return array;
+    }
+
     public MemorySegment handle() {
         return mHandle;
     }

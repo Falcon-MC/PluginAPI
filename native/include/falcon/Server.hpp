@@ -235,6 +235,32 @@ namespace falcon {
             return detail::api().serverUnloadWorld(name.c_str()) != 0;
         }
 
+        /** Memory and world structures go; pack ones stay. */
+        static bool deleteStructure(const std::string &identifier) {
+            return detail::api().structureDelete(identifier.c_str()) != 0;
+        }
+
+        /** Every memory, world and pack structure. */
+        static std::vector<std::string> structures() {
+            return list(detail::api().structureCount(), detail::api().structureId);
+        }
+
+        /** Rolls a loot table such as loot_tables/chests/simple_dungeon; the tool may be null for the bare hand. */
+        static std::vector<Item> lootFromTable(const std::string &table, const Item *tool = nullptr) {
+            std::vector<FalconItem *> handles(detail::MAX_LOOT);
+            const uint32_t count = detail::api().lootFromTable(
+                    table.c_str(), tool == nullptr ? nullptr : tool->handle(), handles.data(), detail::MAX_LOOT);
+            return detail::adoptAll(handles, count);
+        }
+
+        /** What an entity type drops when killed. */
+        static std::vector<Item> lootFromEntityType(const std::string &type, const Item *tool = nullptr) {
+            std::vector<FalconItem *> handles(detail::MAX_LOOT);
+            const uint32_t count = detail::api().lootFromEntityType(
+                    type.c_str(), tool == nullptr ? nullptr : tool->handle(), handles.data(), detail::MAX_LOOT);
+            return detail::adoptAll(handles, count);
+        }
+
     private:
         static std::vector<std::string> list(uint32_t count, const char *(*at)(uint32_t)) {
             std::vector<std::string> values;

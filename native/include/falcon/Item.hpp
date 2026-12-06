@@ -9,6 +9,20 @@
 #include <vector>
 
 namespace falcon {
+    enum class ItemLock : uint32_t {
+        None = FALCON_ITEM_LOCK_NONE,
+        /** the item cannot leave its slot */
+        Slot = FALCON_ITEM_LOCK_SLOT,
+        /** the item cannot leave the inventory */
+        Inventory = FALCON_ITEM_LOCK_INVENTORY
+    };
+
+    /** The blocks an adventure mode player may place the item on, or break with it. */
+    enum class ItemBlockList : uint32_t {
+        CanPlaceOn = FALCON_ITEM_CAN_PLACE_ON,
+        CanDestroy = FALCON_ITEM_CAN_DESTROY
+    };
+
     class Item {
     public:
         static std::optional<Item> create(const std::string &identifier, uint32_t count = 1) {
@@ -166,6 +180,65 @@ namespace falcon {
         /** Replaces the item's tag; empty data removes it. False when the data is not a little-endian NBT compound. */
         bool setNbt(const std::vector<uint8_t> &data) const {
             return detail::api().itemSetNbt(mHandle, data.data(), static_cast<uint32_t>(data.size())) != 0;
+        }
+
+        bool unbreakable() const {
+            return detail::api().itemFlag(mHandle, FALCON_ITEM_UNBREAKABLE) != 0;
+        }
+
+        bool setUnbreakable(bool unbreakable) const {
+            return detail::api().itemSetFlag(mHandle, FALCON_ITEM_UNBREAKABLE, unbreakable ? 1 : 0) != 0;
+        }
+
+        bool keepOnDeath() const {
+            return detail::api().itemFlag(mHandle, FALCON_ITEM_KEEP_ON_DEATH) != 0;
+        }
+
+        bool setKeepOnDeath(bool keep) const {
+            return detail::api().itemSetFlag(mHandle, FALCON_ITEM_KEEP_ON_DEATH, keep ? 1 : 0) != 0;
+        }
+
+        ItemLock lockMode() const {
+            return static_cast<ItemLock>(detail::api().itemLockMode(mHandle));
+        }
+
+        bool setLockMode(ItemLock mode) const {
+            return detail::api().itemSetLockMode(mHandle, static_cast<FalconItemLock>(mode)) != 0;
+        }
+
+        std::vector<std::string> blockList(ItemBlockList list) const {
+            std::vector<std::string> blocks;
+            const auto kind = static_cast<FalconItemBlockList>(list);
+            const uint32_t count = detail::api().itemBlockListCount(mHandle, kind);
+            for (uint32_t index = 0; index < count; index++)
+                blocks.push_back(detail::text(detail::api().itemBlockListAt(mHandle, kind, index)));
+            return blocks;
+        }
+
+        /** Replaces the list; false and no change when a block is unknown. */
+        bool setBlockList(ItemBlockList list, const std::vector<std::string> &blocks) const {
+            std::vector<const char *> names;
+            for (const std::string &block: blocks)
+                names.push_back(block.c_str());
+            return detail::api().itemSetBlockList(mHandle, static_cast<FalconItemBlockList>(list), names.data(),
+                                                  static_cast<uint32_t>(names.size())) != 0;
+        }
+
+        /** 0xRRGGBB of dyed leather armour and the like. */
+        std::optional<uint32_t> dyeColor() const {
+            const int64_t color = detail::api().itemDyeColor(mHandle);
+            if (color < 0)
+                return std::nullopt;
+            return static_cast<uint32_t>(color);
+        }
+
+        bool setDyeColor(std::optional<uint32_t> color) const {
+            return detail::api().itemSetDyeColor(mHandle, color ? static_cast<int64_t>(*color) : -1) != 0;
+        }
+
+        /** Whether an enchanting table or an anvil would accept the enchantment at that level. */
+        bool canEnchant(uint32_t enchantment, int32_t level) const {
+            return detail::api().itemCanEnchant(mHandle, enchantment, level) != 0;
         }
 
         FalconItem *handle() const {
