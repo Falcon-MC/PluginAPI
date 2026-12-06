@@ -6,9 +6,12 @@ import falcon.api.Vec3;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.ValueLayout;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public final class Interop {
     private static volatile NativeApi sApi;
+    private static final Queue<MemorySegment> RELEASED = new ConcurrentLinkedQueue<>();
 
     private Interop() {
     }
@@ -26,6 +29,22 @@ public final class Interop {
             sApi = new NativeApi(table);
         }
         return sApi;
+    }
+
+    /** Queues an owned item stack the garbage collector found unreachable; any thread. */
+    public static void releaseLater(MemorySegment item) {
+        RELEASED.add(item);
+    }
+
+    /** Frees the queued item stacks; server thread. */
+    public static void releaseCollected() {
+        NativeApi api = sApi;
+        if (api == null) {
+            return;
+        }
+        for (MemorySegment item = RELEASED.poll(); item != null; item = RELEASED.poll()) {
+            api.itemDestroy(item);
+        }
     }
 
     public static boolean isNull(MemorySegment pointer) {

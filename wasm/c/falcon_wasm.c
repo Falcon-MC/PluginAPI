@@ -124,6 +124,7 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 __attribute__((weak)) void falcon_disable(void) {
 }
 
+__attribute__((weak))
 void exports_falcon_plugin_plugin_on_load(void) {
 }
 
@@ -175,6 +176,7 @@ void exports_falcon_plugin_plugin_on_task(uint64_t token) {
         tasks[token]();
 }
 
+__attribute__((weak))
 void exports_falcon_plugin_plugin_on_service(falcon_plugin_string_t *name, falcon_plugin_string_t *request,
                                              falcon_plugin_string_t *ret) {
     falcon_plugin_string_free(name);
@@ -182,6 +184,7 @@ void exports_falcon_plugin_plugin_on_service(falcon_plugin_string_t *name, falco
     falcon_plugin_string_dup(ret, "");
 }
 
+__attribute__((weak))
 bool exports_falcon_plugin_plugin_on_item_use(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
                                               exports_falcon_plugin_plugin_borrow_item_t item) {
     (void) handler;
@@ -190,6 +193,7 @@ bool exports_falcon_plugin_plugin_on_item_use(uint32_t handler, exports_falcon_p
     return false;
 }
 
+__attribute__((weak))
 bool exports_falcon_plugin_plugin_on_item_use_on_block(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
                                                        exports_falcon_plugin_plugin_borrow_item_t item,
                                                        exports_falcon_plugin_plugin_block_pos_t *position,
@@ -202,6 +206,7 @@ bool exports_falcon_plugin_plugin_on_item_use_on_block(uint32_t handler, exports
     return false;
 }
 
+__attribute__((weak))
 bool exports_falcon_plugin_plugin_on_block_interact(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
                                                     exports_falcon_plugin_plugin_block_pos_t *position, uint32_t face) {
     (void) handler;
@@ -211,6 +216,7 @@ bool exports_falcon_plugin_plugin_on_block_interact(uint32_t handler, exports_fa
     return false;
 }
 
+__attribute__((weak))
 void exports_falcon_plugin_plugin_on_block_break(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
                                                  exports_falcon_plugin_plugin_block_pos_t *position) {
     (void) handler;
@@ -218,11 +224,13 @@ void exports_falcon_plugin_plugin_on_block_break(uint32_t handler, exports_falco
     (void) position;
 }
 
+__attribute__((weak))
 void exports_falcon_plugin_plugin_on_entity_tick(uint32_t handler, exports_falcon_plugin_plugin_entity_t entity) {
     (void) handler;
     (void) entity;
 }
 
+__attribute__((weak))
 bool exports_falcon_plugin_plugin_on_entity_interact(uint32_t handler, exports_falcon_plugin_plugin_entity_t entity,
                                                      exports_falcon_plugin_plugin_player_t player) {
     (void) handler;

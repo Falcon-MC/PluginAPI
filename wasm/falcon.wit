@@ -1,14 +1,18 @@
 /// The Falcon plugin API for WebAssembly plugins.
 ///
-/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.0.6) and calls it,
+/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.0.7) and calls it,
 /// so a Wasm plugin reaches exactly what a native plugin reaches. The only C entry without a counterpart is
-/// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread.
+/// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread. CI checks
+/// that every other entry of the table has a function here.
+///
+/// A trap (a bad pointer, a NaN coordinate, an invalid enum, running out of fuel) stops the plugin for good: the
+/// server drops its event subscriptions, tasks and services and never calls it again.
 ///
 /// Handles are never pointers. Players and entities are their runtime id and are looked up on every call, so
 /// a stale id is simply not found. Levels and items are host-side handles that are checked on every call.
 /// Events and command senders have no handle: `event` and the sender functions of `commands` act on the
 /// event or command being handled and return default values outside a handler.
-package falcon:plugin@1.0.6;
+package falcon:plugin@1.0.7;
 
 interface types {
     /// The runtime id of a player. A player is also an entity, so the same id works with `entities`.
@@ -268,6 +272,7 @@ interface players {
     player-set-game-mode: func(player: player, game-mode: game-mode);
     /// A player played by the server, as the game's simulated players: it joins like anyone, shows in the player
     /// list and stays until removed. `none` when the name or the place is refused.
+    /// The level handle is given away with the call, as an owned resource.
     server-spawn-simulated-player: func(name: string, level: level, position: vec3, yaw: f32,
                                         game-mode: game-mode) -> option<player>;
     player-is-simulated: func(player: player) -> bool;
@@ -318,6 +323,20 @@ interface players {
     player-clear-camera: func(player: player);
     player-item-cooldown: func(player: player, item: borrow<item>) -> s32;
     player-start-item-cooldown: func(player: player, item: borrow<item>, ticks: s32) -> bool;
+    /// Whether the player may toggle flight; a game mode change restores its default.
+    player-allow-flight: func(player: player) -> bool;
+    player-set-allow-flight: func(player: player, allowed: bool);
+    player-is-flying: func(player: player) -> bool;
+    player-set-flying: func(player: player, flying: bool);
+    /// Hides or shows `target` for one viewer, also through later visibility updates.
+    player-set-visible-to: func(target: player, viewer: player, visible: bool);
+    /// Spawns `target` for one viewer now; normal visibility resumes on the next update.
+    player-spawn-to: func(target: player, viewer: player);
+    player-despawn-from: func(target: player, viewer: player, send-packet: bool);
+    player-is-spawned-to: func(target: player, viewer: player) -> bool;
+    /// The body scale; 1 is the normal size.
+    player-scale: func(player: player) -> f32;
+    player-set-scale: func(player: player, scale: f32) -> bool;
 }
 
 interface entities {
@@ -389,6 +408,14 @@ interface entities {
     entity-attack-target: func(entity: entity) -> option<entity>;
     /// `none` clears the target.
     entity-set-attack-target: func(entity: entity, target: option<entity>) -> bool;
+    /// `rotation`: pitch, yaw and head yaw; false when cancelled or unable to move.
+    entity-teleport-with-rotation: func(entity: entity, level: option<borrow<level>>, position: vec3,
+                                        rotation: option<vec3>) -> bool;
+    /// A copy of the stack a dropped item entity holds; `none` for another entity.
+    item-entity-item: func(entity: entity) -> option<item>;
+    /// Ticks before a dropped item can be picked up.
+    item-entity-pickup-delay: func(entity: entity) -> s32;
+    item-entity-set-pickup-delay: func(entity: entity, ticks: s32);
 }
 
 interface levels {
@@ -458,6 +485,22 @@ interface levels {
     level-remove-ticking-area: func(level: borrow<level>, name: string) -> bool;
     level-ticking-area-count: func(level: borrow<level>) -> u32;
     level-ticking-area-name: func(level: borrow<level>, index: u32) -> option<string>;
+    level-set-spawn-position: func(level: borrow<level>, position: block-pos) -> bool;
+
+    record block-layer-state {
+        name: string,
+        states-json: string,
+    }
+
+    /// `layer` 0 is the block, 1 its overlay such as water; `none` in an unloaded chunk.
+    level-get-block-layer: func(level: borrow<level>, position: block-pos, layer: u32) -> option<block-layer-state>;
+    level-set-block-layer: func(level: borrow<level>, position: block-pos, layer: u32, name: string,
+                                states-json: option<string>) -> bool;
+    /// Drops a copy of the item; `none` motion gives the random push of a dropped item, `pickup-delay` in ticks.
+    level-spawn-item: func(level: borrow<level>, position: vec3, item: borrow<item>, motion: option<vec3>,
+                           pickup-delay: s32) -> option<entity>;
+    /// Loads or generates the chunk now; a new chunk can take a while.
+    level-load-chunk: func(level: borrow<level>, chunk-x: s32, chunk-z: s32) -> bool;
 }
 
 /// The server's scoreboard. A participant is an entity, a player through its entity id, or a fake player by name.
@@ -643,6 +686,35 @@ interface event {
     event-form-response: func() -> string;
     /// The effect of an `FALCON_EVENT_ENTITY_EFFECT_ADD` event.
     event-effect: func() -> option<effect>;
+    /// Player and entity teleports: sends the teleport to another level; false without a destination level.
+    event-set-teleport-level: func(level: borrow<level>) -> bool;
+
+    /// A pack of a `FALCON_EVENT_PLAYER_RESOURCE_PACK_OFFER` event.
+    record offered-resource-pack {
+        id: string,
+        name: string,
+        version: string,
+        content-key: string,
+        sha256: string,
+        size: u64,
+        data: list<u8>,
+    }
+
+    record resource-pack-archive {
+        data: list<u8>,
+        content-key: option<string>,
+    }
+
+    /// The id of a pack already offered with no archive, or an archive that adds or replaces one.
+    record resource-pack-offer-entry {
+        id: option<string>,
+        archive: option<resource-pack-archive>,
+    }
+
+    event-resource-pack-count: func() -> u32;
+    event-resource-pack-at: func(index: u32) -> option<offered-resource-pack>;
+    /// Replaces the offer for this player only; false when an archive is invalid, the offer then stays.
+    event-replace-resource-pack-offer: func(packs: list<resource-pack-offer-entry>, required: bool) -> bool;
 }
 
 /// Command registration, and the sender of the command being handled by `on-command`.

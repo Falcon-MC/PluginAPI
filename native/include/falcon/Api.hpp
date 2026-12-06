@@ -5,7 +5,10 @@
 #include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace falcon::detail {
@@ -23,6 +26,13 @@ namespace falcon::detail {
     inline std::string text(const char *value) {
         if (value == nullptr)
             return std::string();
+        return std::string(value);
+    }
+
+    // null stays apart from an empty string
+    inline std::optional<std::string> optionalText(const char *value) {
+        if (value == nullptr)
+            return std::nullopt;
         return std::string(value);
     }
 
@@ -48,10 +58,38 @@ namespace falcon::detail {
         }
     }
 
+    // for handlers the server keeps until the plugin is gone: commands and custom content
     template<typename T>
     T *keep(std::unique_ptr<T> value) {
         static std::vector<std::unique_ptr<T>> storage;
         storage.push_back(std::move(value));
         return storage.back().get();
+    }
+
+    // handlers a plugin can drop again, by subscription or task id and by service name; main thread only
+    inline std::unordered_map<uint64_t, std::shared_ptr<void>> gSubscriptions;
+    inline std::unordered_map<uint64_t, std::shared_ptr<void>> gTasks;
+    inline std::unordered_map<std::string, std::shared_ptr<void>> gServices;
+
+    // freed a tick later: an event being dispatched still calls the handlers of its snapshot
+    inline void releaseLater(std::shared_ptr<void> handler) {
+        if (handler == nullptr || gApi == nullptr)
+            return;
+        auto *held = new std::shared_ptr<void>(std::move(handler));
+        const auto release = [](void *userData) {
+            delete static_cast<std::shared_ptr<void> *>(userData);
+        };
+        if (gApi->scheduleTask(gPlugin, release, held, 1, 0) == 0)
+            delete held;
+    }
+
+    template<typename Key>
+    void retire(std::unordered_map<Key, std::shared_ptr<void>> &handlers, const Key &key) {
+        const auto found = handlers.find(key);
+        if (found == handlers.end())
+            return;
+        std::shared_ptr<void> handler = std::move(found->second);
+        handlers.erase(found);
+        releaseLater(std::move(handler));
     }
 }

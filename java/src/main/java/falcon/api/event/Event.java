@@ -28,6 +28,11 @@ public abstract class Event {
         mHandle = handle;
     }
 
+    /** One of the FALCON_EVENT_* values, as FalconAbi.EVENT_*. */
+    public int type() {
+        return api().eventType(mHandle);
+    }
+
     public boolean isCancellable() {
         return api().eventIsCancellable(mHandle) != 0;
     }
@@ -58,6 +63,45 @@ public abstract class Event {
 
     Entity eventEntity() {
         return new Entity(mContext, api().eventEntity(mHandle));
+    }
+
+    Optional<Player> optionalPlayer() {
+        MemorySegment player = api().eventPlayer(mHandle);
+        return Interop.isNull(player) ? Optional.empty() : Optional.of(new Player(mContext, player));
+    }
+
+    String eventName() {
+        return Interop.string(api().eventName(mHandle));
+    }
+
+    String eventData() {
+        return Interop.string(api().eventData(mHandle));
+    }
+
+    void eventSetData(String data) {
+        try (Arena arena = Arena.ofConfined()) {
+            api().eventSetData(mHandle, Interop.text(arena, data));
+        }
+    }
+
+    byte[] eventPacketData() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment length = arena.allocate(ValueLayout.JAVA_INT);
+            MemorySegment data = api().eventPacketData(mHandle, length);
+            int size = length.get(ValueLayout.JAVA_INT, 0);
+            if (Interop.isNull(data) || size <= 0) {
+                return new byte[0];
+            }
+            return data.reinterpret(Integer.toUnsignedLong(size)).toArray(ValueLayout.JAVA_BYTE);
+        }
+    }
+
+    void eventSetPacketData(byte[] data) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment bytes = data.length == 0 ? MemorySegment.NULL
+                    : arena.allocateFrom(ValueLayout.JAVA_BYTE, data);
+            api().eventSetPacketData(mHandle, bytes, data.length);
+        }
     }
 
     Optional<Entity> optionalEntity(MemorySegment entity) {

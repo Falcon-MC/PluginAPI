@@ -109,6 +109,53 @@ public final class Level {
         }
     }
 
+    /** Moves the world spawn; false for a position outside the world. */
+    public boolean setSpawnPosition(BlockPos position) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelSetSpawnPosition(mHandle, Interop.blockPos(arena, position)) != 0;
+        }
+    }
+
+    /** The normal block (layer 0) or its overlay such as water (layer 1); empty for an unloaded chunk. */
+    public Optional<Block> blockAtLayer(BlockPos position, int layer) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment states = arena.allocate(ValueLayout.ADDRESS);
+            MemorySegment name = api().levelGetBlockLayer(mHandle, Interop.blockPos(arena, position), layer, states);
+            if (Interop.isNull(name)) {
+                return Optional.empty();
+            }
+            return Optional.of(new Block(position, Interop.string(name),
+                    Interop.string(states.get(ValueLayout.ADDRESS, 0))));
+        }
+    }
+
+    public boolean setBlockAtLayer(BlockPos position, int layer, String name, String statesJson) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelSetBlockLayer(mHandle, Interop.blockPos(arena, position), layer,
+                    Interop.text(arena, name), Interop.nullableText(arena, statesJson)) != 0;
+        }
+    }
+
+    /** Loads or generates the chunk now, on the main thread; a new chunk can take a while. */
+    public boolean loadChunk(int chunkX, int chunkZ) {
+        return api().levelLoadChunk(mHandle, chunkX, chunkZ) != 0;
+    }
+
+    /** Drops a copy of the item with the random push of a dropped item; empty for an empty stack or a cancel. */
+    public Optional<Entity> spawnItem(Vec3 position, Item item, int pickupDelayTicks) {
+        return spawnItem(position, item, null, pickupDelayTicks);
+    }
+
+    /** Drops a copy of the item with this motion, or the random push when motion is null. */
+    public Optional<Entity> spawnItem(Vec3 position, Item item, Vec3 motion, int pickupDelayTicks) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment push = motion == null ? MemorySegment.NULL : Interop.vec3(arena, motion);
+            MemorySegment entity = api().levelSpawnItem(mHandle, Interop.vec3(arena, position), item.handle(), push,
+                    pickupDelayTicks);
+            return Interop.isNull(entity) ? Optional.empty() : Optional.of(new Entity(mContext, entity));
+        }
+    }
+
     public Optional<Entity> spawnEntity(String identifier, Vec3 position) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment target = Interop.vec3(arena, position);

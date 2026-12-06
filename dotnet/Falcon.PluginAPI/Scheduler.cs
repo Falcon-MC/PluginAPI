@@ -19,12 +19,7 @@ namespace Falcon
             ArgumentNullException.ThrowIfNull(task);
             void* userData = PluginCallback.Keep(_plugin, task);
             ulong id = NativeApi.Table->scheduleTask((FalconPlugin*)_plugin, &RunOnce, userData, ticks, 0);
-            if (id == 0)
-            {
-                PluginCallback.Release(userData);
-            }
-
-            return id;
+            return Remember(id, userData);
         }
 
         public ulong Repeat(ulong periodTicks, Action task)
@@ -33,12 +28,7 @@ namespace Falcon
             void* userData = PluginCallback.Keep(_plugin, task);
             ulong id = NativeApi.Table->scheduleTask((FalconPlugin*)_plugin, &RunRepeating, userData, periodTicks,
                                                      periodTicks);
-            if (id == 0)
-            {
-                PluginCallback.Release(userData);
-            }
-
-            return id;
+            return Remember(id, userData);
         }
 
         public ulong Async(Action work, Action? done = null)
@@ -54,14 +44,35 @@ namespace Falcon
             return id;
         }
 
+        /// <summary>Cancels a delayed or repeating task; an async job always runs.</summary>
         public void Cancel(ulong task)
         {
             NativeApi.Table->cancelTask(task);
+            PluginCallback.Retire(_plugin, PluginCallback.Tasks, task);
+        }
+
+        private static ulong Remember(ulong id, void* userData)
+        {
+            if (id == 0)
+            {
+                PluginCallback.Release(userData);
+                return 0;
+            }
+
+            PluginCallback.Tasks[id] = (nint)userData;
+            PluginCallback.TaskIds[(nint)userData] = id;
+            return id;
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         private static void RunOnce(void* userData)
         {
+            ulong id;
+            if (PluginCallback.TaskIds.Remove((nint)userData, out id))
+            {
+                PluginCallback.Tasks.Remove(id);
+            }
+
             PluginCallback.Run(userData, true, "A task threw an exception", 0, static (target, state) =>
             {
                 ((Action)target)();

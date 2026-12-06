@@ -88,10 +88,16 @@ namespace falcon {
             detail::api().itemSetDamage(mHandle, damage);
         }
 
+        /** The custom name; "" when the item has none, see hasCustomName. */
         std::string customName() const {
             return detail::text(detail::api().itemCustomName(mHandle));
         }
 
+        bool hasCustomName() const {
+            return detail::api().itemCustomName(mHandle) != nullptr;
+        }
+
+        /** An empty name removes the custom name. */
         void setCustomName(const std::string &name) const {
             detail::api().itemSetCustomName(mHandle, name.c_str());
         }

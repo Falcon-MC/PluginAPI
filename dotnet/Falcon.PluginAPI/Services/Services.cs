@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Falcon.Interop;
@@ -11,6 +12,7 @@ namespace Falcon
         private static nint _response;
 
         private readonly nint _plugin;
+        private readonly Dictionary<string, nint> _provided = new Dictionary<string, nint>();
 
         internal Services(nint plugin)
         {
@@ -30,9 +32,17 @@ namespace Falcon
             if (!provided)
             {
                 PluginCallback.Release(userData);
+                return false;
             }
 
-            return provided;
+            nint previous;
+            if (_provided.TryGetValue(name, out previous))
+            {
+                PluginCallback.ReleaseLater(_plugin, previous);
+            }
+
+            _provided[name] = (nint)userData;
+            return true;
         }
 
         public void Withdraw(string name)
@@ -40,6 +50,12 @@ namespace Falcon
             fixed (byte* text = NativeApi.Utf8(name))
             {
                 NativeApi.Table->unregisterService((FalconPlugin*)_plugin, text);
+            }
+
+            nint userData;
+            if (_provided.Remove(name, out userData))
+            {
+                PluginCallback.ReleaseLater(_plugin, userData);
             }
         }
 
@@ -104,9 +120,18 @@ namespace Falcon
             if (subscription == 0)
             {
                 PluginCallback.Release(userData);
+                return 0;
             }
 
+            PluginCallback.Subscriptions[subscription] = (nint)userData;
             return subscription;
+        }
+
+        /// <summary>Ends a custom event subscription made with On.</summary>
+        public void Off(ulong subscription)
+        {
+            NativeApi.Table->unsubscribe(subscription);
+            PluginCallback.Retire(_plugin, PluginCallback.Subscriptions, subscription);
         }
 
         public CustomEventResult Fire(string name, string data = "", bool cancellable = false)

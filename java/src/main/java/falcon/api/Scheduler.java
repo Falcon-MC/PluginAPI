@@ -25,18 +25,29 @@ public final class Scheduler {
         mContext = context;
     }
 
+    /** Runs once after ticks ticks; 0 runs on the next tick. */
     public long delay(long ticks, Runnable task) {
         return schedule(RUN_ONCE, ticks, 0, task);
     }
 
+    /** Runs every periodTicks ticks, the first time after one period. */
     public long repeat(long periodTicks, Runnable task) {
         return schedule(RUN_REPEATING, periodTicks, periodTicks, task);
+    }
+
+    /** Runs every periodTicks ticks, the first time after delayTicks. */
+    public long repeat(long delayTicks, long periodTicks, Runnable task) {
+        return schedule(RUN_REPEATING, delayTicks, periodTicks, task);
     }
 
     public long async(Runnable work) {
         return async(work, null);
     }
 
+    /**
+     * Runs work on the plugin worker thread, shared by every plugin, then done on the server thread. work must not
+     * touch players, entities or levels.
+     */
     public long async(Runnable work, Runnable done) {
         Objects.requireNonNull(work, "work");
         MemorySegment userData = Upcalls.register(new AsyncJob(mContext, work, done));
@@ -57,6 +68,10 @@ public final class Scheduler {
 
     private long schedule(MemorySegment runner, long delayTicks, long periodTicks, Runnable action) {
         Objects.requireNonNull(action, "task");
+        // the c api takes unsigned ticks: a negative count would wait for ever
+        if (delayTicks < 0 || periodTicks < 0) {
+            throw new IllegalArgumentException("Ticks cannot be negative");
+        }
         Task task = new Task(this, mContext, action);
         MemorySegment userData = Upcalls.register(task);
         long id = Interop.api().scheduleTask(mContext.handle(), runner, userData, delayTicks, periodTicks);
@@ -71,6 +86,7 @@ public final class Scheduler {
 
     private static void runOnce(MemorySegment userData) {
         try {
+            Interop.releaseCollected();
             Task task = Upcalls.release(userData, Task.class);
             if (task != null) {
                 task.mOwner.mTasks.remove(task.mId);
@@ -82,6 +98,7 @@ public final class Scheduler {
 
     private static void runRepeating(MemorySegment userData) {
         try {
+            Interop.releaseCollected();
             Task task = Upcalls.target(userData, Task.class);
             if (task != null) {
                 task.mContext.guard("A task threw an exception", task.mAction);

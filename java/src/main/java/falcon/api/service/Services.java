@@ -25,6 +25,7 @@ public final class Services {
 
     private final PluginContext mContext;
     private final Map<String, MemorySegment> mProvided = new ConcurrentHashMap<>();
+    private final Map<Long, MemorySegment> mListeners = new ConcurrentHashMap<>();
 
     public Services(PluginContext context) {
         mContext = context;
@@ -108,8 +109,19 @@ public final class Services {
                     priority.value(), ignoreCancelled ? 1 : 0, DISPATCH, userData);
             if (id == 0) {
                 Upcalls.release(userData, Listener.class);
+                return 0;
             }
+            mListeners.put(id, userData);
             return id;
+        }
+    }
+
+    /** Ends a custom event subscription made with {@link #on}. */
+    public void off(long subscription) {
+        Interop.api().unsubscribe(subscription);
+        MemorySegment userData = mListeners.remove(subscription);
+        if (userData != null) {
+            Upcalls.release(userData, Listener.class);
         }
     }
 

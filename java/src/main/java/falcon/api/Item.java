@@ -6,17 +6,47 @@ import falcon.api.internal.NativeApi;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.ref.Cleaner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * An item stack. An owned item (created, copied or read from an inventory) is freed by {@link #close()}, or else
+ * on the server thread some time after it is no longer reachable. A borrowed item (from an event or a custom item
+ * handler) belongs to the server and must not be kept after the handler returns.
+ */
 public final class Item implements AutoCloseable {
+    private static final Cleaner CLEANER = Cleaner.create();
+
     private MemorySegment mHandle;
     private final boolean mOwned;
+    private final Owner mOwner;
+    private final Cleaner.Cleanable mCleanable;
 
     private Item(MemorySegment handle, boolean owned) {
         mHandle = handle;
         mOwned = owned;
+        mOwner = owned ? new Owner(handle) : null;
+        mCleanable = owned ? CLEANER.register(this, mOwner) : null;
+    }
+
+    // runs on the cleaner thread: the stack is queued and freed on the server thread
+    private static final class Owner implements Runnable {
+        private volatile MemorySegment mHandle;
+
+        Owner(MemorySegment handle) {
+            mHandle = handle;
+        }
+
+        @Override
+        public void run() {
+            MemorySegment handle = mHandle;
+            mHandle = null;
+            if (handle != null) {
+                Interop.releaseLater(handle);
+            }
+        }
     }
 
     public static Optional<Item> create(String identifier) {
@@ -89,6 +119,8 @@ public final class Item implements AutoCloseable {
         if (!mOwned || Interop.isNull(mHandle)) {
             return;
         }
+        mOwner.mHandle = null;
+        mCleanable.clean();
         api().itemDestroy(mHandle);
         mHandle = MemorySegment.NULL;
     }
@@ -125,8 +157,13 @@ public final class Item implements AutoCloseable {
         api().itemSetDamage(mHandle, damage);
     }
 
+    /** The custom name; "" when the item has none, see {@link #hasCustomName()}. */
     public String customName() {
         return Interop.string(api().itemCustomName(mHandle));
+    }
+
+    public boolean hasCustomName() {
+        return !Interop.isNull(api().itemCustomName(mHandle));
     }
 
     public void setCustomName(String name) {

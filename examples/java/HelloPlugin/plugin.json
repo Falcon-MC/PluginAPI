@@ -1,7 +1,7 @@
 {
   "name": "HelloPlugin",
   "version": "1.0.0",
-  "api-version": "1.0.6",
+  "api-version": "1.0.7",
   "main": "falcon.examples.hello.HelloPlugin",
   "runtime": "java",
   "jar": "HelloPlugin.jar",

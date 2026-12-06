@@ -125,7 +125,41 @@ namespace falcon {
             return Vec3::from(detail::api().levelSpawnPosition(mHandle));
         }
 
+        /** Moves the world spawn; false for a position outside the world. */
+        bool setSpawnPosition(const BlockPos &position) const {
+            return detail::api().levelSetSpawnPosition(mHandle, position.raw()) != 0;
+        }
+
         std::optional<Entity> spawnEntity(const std::string &identifier, const Vec3 &position) const;
+
+        /**
+         * Drops a copy of the item. Without a motion it gets the random push of a dropped item; the pickup delay is
+         * in ticks. Empty for an empty stack or a cancelled spawn.
+         */
+        std::optional<Entity> spawnItem(const Vec3 &position, const Item &item, int32_t pickupDelay = 10) const;
+
+        std::optional<Entity> spawnItem(const Vec3 &position, const Item &item, const Vec3 &motion,
+                                        int32_t pickupDelay = 10) const;
+
+        /** The normal block (layer 0) or its overlay such as water (layer 1); empty for an unloaded chunk. */
+        std::optional<Block> blockAtLayer(const BlockPos &position, uint32_t layer) const {
+            const char *states = nullptr;
+            const char *name = detail::api().levelGetBlockLayer(mHandle, position.raw(), layer, &states);
+            if (name == nullptr)
+                return std::nullopt;
+            return Block{position, name, detail::text(states)};
+        }
+
+        bool setBlockAtLayer(const BlockPos &position, uint32_t layer, const std::string &name,
+                             const std::string &statesJson = "") const {
+            return detail::api().levelSetBlockLayer(mHandle, position.raw(), layer, name.c_str(),
+                                                    detail::nullable(statesJson)) != 0;
+        }
+
+        /** Loads or generates the chunk now, on the main thread; it can take a while for a new chunk. */
+        bool loadChunk(int32_t chunkX, int32_t chunkZ) const {
+            return detail::api().levelLoadChunk(mHandle, chunkX, chunkZ) != 0;
+        }
 
         void dropItem(const Vec3 &position, const Item &item) const {
             detail::api().levelDropItem(mHandle, position.raw(), item.handle());
@@ -327,6 +361,23 @@ namespace falcon {
 
     inline std::optional<Entity> Level::spawnEntity(const std::string &identifier, const Vec3 &position) const {
         FalconEntity *entity = detail::api().levelSpawnEntity(mHandle, identifier.c_str(), position.raw());
+        if (entity == nullptr)
+            return std::nullopt;
+        return Entity(entity);
+    }
+
+    inline std::optional<Entity> Level::spawnItem(const Vec3 &position, const Item &item, int32_t pickupDelay) const {
+        FalconEntity *entity = detail::api().levelSpawnItem(mHandle, position.raw(), item.handle(), nullptr,
+                                                            pickupDelay);
+        if (entity == nullptr)
+            return std::nullopt;
+        return Entity(entity);
+    }
+
+    inline std::optional<Entity> Level::spawnItem(const Vec3 &position, const Item &item, const Vec3 &motion,
+                                                  int32_t pickupDelay) const {
+        const FalconVec3 push = motion.raw();
+        FalconEntity *entity = detail::api().levelSpawnItem(mHandle, position.raw(), item.handle(), &push, pickupDelay);
         if (entity == nullptr)
             return std::nullopt;
         return Entity(entity);

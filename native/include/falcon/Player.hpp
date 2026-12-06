@@ -358,6 +358,21 @@ namespace falcon {
             return detail::api().playerSendCommands(mHandle) != 0;
         }
 
+        /** Closes every form this player has open, after the forms already sent. */
+        bool closeForms() const {
+            return detail::api().playerCloseForms(mHandle) != 0;
+        }
+
+        /** Changes the name shown above this player for everyone, without changing the login name. */
+        bool setNameTag(const std::string &nameTag) const {
+            return detail::api().playerSetNameTag(mHandle, nameTag.c_str()) != 0;
+        }
+
+        /** Average round trip in milliseconds; -1 until known. */
+        int32_t ping() const {
+            return detail::api().playerPing(mHandle);
+        }
+
         /** Runs a command line, without the slash, as this player, with the player's permissions. */
         bool executeCommand(const std::string &commandLine) const {
             return detail::api().playerExecuteCommand(mHandle, commandLine.c_str()) != 0;
@@ -408,6 +423,11 @@ namespace falcon {
 
         void unsetPermission(const std::string &node) const {
             detail::api().playerUnsetPermission(detail::plugin(), mHandle, node.c_str());
+        }
+
+        /** An explicit decision for the node: -1 denies, 0 none, 1 grants; defaults and operator status left out. */
+        int32_t permissionOverride(const std::string &node) const {
+            return detail::api().playerPermissionOverride(mHandle, node.c_str());
         }
 
         bool sendPacket(uint32_t packetId, const uint8_t *data, std::size_t length) const {

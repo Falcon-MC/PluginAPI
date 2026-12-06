@@ -61,6 +61,28 @@ public final class Entity {
         }
     }
 
+    /** Teleports and turns: rotation is pitch, yaw and head yaw. False when cancelled or unable to move. */
+    public boolean teleport(Vec3 position, Level level, Vec3 rotation) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityTeleportWithRotation(mHandle, level.handle(), Interop.vec3(arena, position),
+                    Interop.vec3(arena, rotation)) != 0;
+        }
+    }
+
+    /** A copy of the stack a dropped item entity holds; empty for any other entity. */
+    public Optional<Item> droppedItem() {
+        return Item.adopt(api().itemEntityItem(mHandle));
+    }
+
+    /** Ticks before a dropped item can be picked up; 0 for any other entity. */
+    public int pickupDelay() {
+        return api().itemEntityPickupDelay(mHandle);
+    }
+
+    public void setPickupDelay(int ticks) {
+        api().itemEntitySetPickupDelay(mHandle, ticks);
+    }
+
     public Vec3 motion() {
         try (Arena arena = Arena.ofConfined()) {
             return Interop.vec3(api().entityMotion(arena, mHandle));

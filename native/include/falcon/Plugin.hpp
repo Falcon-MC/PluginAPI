@@ -6,12 +6,14 @@
 #include "falcon/Events.hpp"
 #include "falcon/Logger.hpp"
 #include "falcon/Permissions.hpp"
+#include "falcon/ResourcePacks.hpp"
 #include "falcon/Scheduler.hpp"
 #include "falcon/Services.hpp"
 
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace falcon {
     class Plugin {
@@ -75,6 +77,22 @@ namespace falcon {
 
         void saveConfig() {
             config().save();
+        }
+
+        /**
+         * Replaces this plugin's resource packs for the players who join from now on; main thread. No packs and
+         * required = false remove them. False when an archive is invalid: the previous packs stay.
+         */
+        bool replaceResourcePacks(const std::vector<ResourcePack> &packs, bool required) const {
+            std::vector<FalconResourcePackDescriptor> descriptors;
+            descriptors.reserve(packs.size());
+            for (const ResourcePack &pack: packs) {
+                descriptors.push_back(FalconResourcePackDescriptor{reinterpret_cast<const char *>(pack.data.data()),
+                                                                   static_cast<uint32_t>(pack.data.size()),
+                                                                   detail::nullable(pack.contentKey)});
+            }
+            return detail::api().resourcePacksReplace(detail::plugin(), descriptors.data(),
+                                                      static_cast<uint32_t>(descriptors.size()), required ? 1 : 0) != 0;
         }
 
     private:
