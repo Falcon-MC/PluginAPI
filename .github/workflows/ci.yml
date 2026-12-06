@@ -8,6 +8,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  bindings:
+    name: bindings
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that every binding follows falcon_api.h
+        run: python3 tools/check_bindings.py
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
