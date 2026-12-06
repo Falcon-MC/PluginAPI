@@ -162,6 +162,46 @@ final class EventType<T extends Event> {
         register(ItemDespawnEvent.class, FalconAbi.EVENT_ITEM_DESPAWN, ItemDespawnEvent::new);
         register(ItemMergeEvent.class, FalconAbi.EVENT_ITEM_MERGE, ItemMergeEvent::new);
         register(PlayerLoginAttemptEvent.class, FalconAbi.EVENT_PLAYER_LOGIN_ATTEMPT, PlayerLoginAttemptEvent::new);
+        register(BlockBreakAfterEvent.class, FalconAbi.EVENT_BLOCK_BREAK_AFTER, BlockBreakAfterEvent::new);
+        register(BlockPlaceAfterEvent.class, FalconAbi.EVENT_BLOCK_PLACE_AFTER, BlockPlaceAfterEvent::new);
+        register(PlayerChatAfterEvent.class, FalconAbi.EVENT_PLAYER_CHAT_AFTER, PlayerChatAfterEvent::new);
+        register(PlayerSpawnEvent.class, FalconAbi.EVENT_PLAYER_SPAWN, PlayerSpawnEvent::new);
+        register(PlayerJoinAfterEvent.class, FalconAbi.EVENT_PLAYER_JOIN_AFTER, PlayerJoinAfterEvent::new);
+        register(PlayerLeaveAfterEvent.class, FalconAbi.EVENT_PLAYER_LEAVE_AFTER, PlayerLeaveAfterEvent::new);
+        register(PlayerGameModeChangeAfterEvent.class, FalconAbi.EVENT_PLAYER_GAME_MODE_CHANGE_AFTER,
+                PlayerGameModeChangeAfterEvent::new);
+        register(EntityHurtAfterEvent.class, FalconAbi.EVENT_ENTITY_HURT_AFTER, EntityHurtAfterEvent::new);
+        register(EntityDieAfterEvent.class, FalconAbi.EVENT_ENTITY_DIE_AFTER, EntityDieAfterEvent::new);
+        register(PlayerItemUseAfterEvent.class, FalconAbi.EVENT_PLAYER_ITEM_USE_AFTER, PlayerItemUseAfterEvent::new);
+        register(PlayerItemStartUseEvent.class, FalconAbi.EVENT_PLAYER_ITEM_START_USE, PlayerItemStartUseEvent::new);
+        register(PlayerItemCompleteUseEvent.class, FalconAbi.EVENT_PLAYER_ITEM_COMPLETE_USE,
+                PlayerItemCompleteUseEvent::new);
+        register(EntityEffectAddAfterEvent.class, FalconAbi.EVENT_ENTITY_EFFECT_ADD_AFTER,
+                EntityEffectAddAfterEvent::new);
+        register(PlayerHotbarSlotChangeEvent.class, FalconAbi.EVENT_PLAYER_HOTBAR_SLOT_CHANGE,
+                PlayerHotbarSlotChangeEvent::new);
+        register(EntityItemPickupAfterEvent.class, FalconAbi.EVENT_ENTITY_ITEM_PICKUP_AFTER,
+                EntityItemPickupAfterEvent::new);
+        register(PluginEnableEvent.class, FalconAbi.EVENT_PLUGIN_ENABLE, PluginEnableEvent::new);
+        register(PluginDisableEvent.class, FalconAbi.EVENT_PLUGIN_DISABLE, PluginDisableEvent::new);
+        register(ServerStartedEvent.class, FalconAbi.EVENT_SERVER_STARTED, ServerStartedEvent::new);
+        register(ServerStoppingEvent.class, FalconAbi.EVENT_SERVER_STOPPING, ServerStoppingEvent::new);
+        register(PlayerKickEvent.class, FalconAbi.EVENT_PLAYER_KICK, PlayerKickEvent::new);
+        register(EntityRemoveEvent.class, FalconAbi.EVENT_ENTITY_REMOVE, EntityRemoveEvent::new);
+        register(GameRuleChangeEvent.class, FalconAbi.EVENT_GAMERULE_CHANGE, GameRuleChangeEvent::new);
+        register(ButtonPushEvent.class, FalconAbi.EVENT_BUTTON_PUSH, ButtonPushEvent::new);
+        register(LeverActionEvent.class, FalconAbi.EVENT_LEVER_ACTION, LeverActionEvent::new);
+        register(TripWireTripEvent.class, FalconAbi.EVENT_TRIPWIRE_TRIP, TripWireTripEvent::new);
+        register(TargetBlockHitEvent.class, FalconAbi.EVENT_TARGET_BLOCK_HIT, TargetBlockHitEvent::new);
+        register(PlayerStartBreakingBlockEvent.class, FalconAbi.EVENT_PLAYER_START_BREAKING_BLOCK,
+                PlayerStartBreakingBlockEvent::new);
+        register(PlayerCancelBreakingBlockEvent.class, FalconAbi.EVENT_PLAYER_CANCEL_BREAKING_BLOCK,
+                PlayerCancelBreakingBlockEvent::new);
+        register(PlayerHitEntityEvent.class, FalconAbi.EVENT_ENTITY_HIT_ENTITY, PlayerHitEntityEvent::new);
+        register(PlayerHitBlockEvent.class, FalconAbi.EVENT_ENTITY_HIT_BLOCK, PlayerHitBlockEvent::new);
+        register(PlayerItemAttackEntityEvent.class, FalconAbi.EVENT_PLAYER_ITEM_ATTACK_ENTITY,
+                PlayerItemAttackEntityEvent::new);
+        register(PlayerExhaustEvent.class, FalconAbi.EVENT_PLAYER_EXHAUST, PlayerExhaustEvent::new);
     }
 
     private final int mId;

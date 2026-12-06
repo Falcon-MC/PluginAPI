@@ -1157,4 +1157,138 @@ namespace falcon {
             return detail::text(detail::api().eventData(mHandle));
         }
     };
+    /** A player is about to be kicked; cancellable, the reason can change. */
+    class PlayerKickEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_KICK;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        std::string reason() const {
+            return detail::text(detail::api().eventMessage(mHandle));
+        }
+
+        void setReason(const std::string &reason) const {
+            detail::api().eventSetMessage(mHandle, reason.c_str());
+        }
+
+        /** True for the idle timer, false for a command, a plugin or a script. */
+        bool idle() const {
+            return detail::text(detail::api().eventCause(mHandle)) == "idle";
+        }
+    };
+
+    /** A player is about to attack an entity, before any damage; cancellable. */
+    class PlayerItemAttackEntityEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_ITEM_ATTACK_ENTITY;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        Entity target() const {
+            return Entity(detail::api().eventTarget(mHandle));
+        }
+
+        /** A snapshot of the held item. */
+        Item item() const {
+            return Item::borrow(detail::api().eventItem(mHandle));
+        }
+    };
+
+    /** A player started breaking a block. */
+    class PlayerStartBreakingBlockEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_START_BREAKING_BLOCK;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        uint32_t face() const {
+            return detail::api().eventBlockFace(mHandle);
+        }
+    };
+
+    /** A player stopped breaking a block before it broke. */
+    class PlayerCancelBreakingBlockEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_CANCEL_BREAKING_BLOCK;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        uint32_t face() const {
+            return detail::api().eventBlockFace(mHandle);
+        }
+
+        /** From 0 to 1. */
+        double progress() const {
+            return detail::api().eventAmount(mHandle);
+        }
+    };
+
+    /** A player punched a block. */
+    class PlayerHitBlockEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_HIT_BLOCK;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        uint32_t face() const {
+            return detail::api().eventBlockFace(mHandle);
+        }
+
+        std::string blockName() const {
+            return detail::text(detail::api().eventBlockName(mHandle));
+        }
+    };
+
+    /** Exhaustion is about to be added to a player; cancellable, the amount can change. */
+    class PlayerExhaustEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_EXHAUST;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        double amount() const {
+            return detail::api().eventAmount(mHandle);
+        }
+
+        void setAmount(double amount) const {
+            detail::api().eventSetAmount(mHandle, amount);
+        }
+    };
 }
