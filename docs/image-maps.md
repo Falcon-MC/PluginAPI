@@ -156,6 +156,13 @@ player.giveMap(grid.ids()[0]);
 
 `ImageMaps.remove(level, mapId)` erases a map, as described above.
 
+## Wasm
+
+The `maps` interface of `falcon.wit` has the same functions: `map-create-image`, `map-create-image-grid`,
+`map-create-image-grid-from-png` (an `option<image-grid>`, `none` on failure), `map-place-image-grid`,
+`map-update-image`, `map-is-image`, `map-delete-image`, `map-last-error`, and `player-give-map`. A level is a
+`borrow<level>`, pixels and PNG bytes a `list<u8>`; a failed single map is `-1`.
+
 ## C API
 
 ```c

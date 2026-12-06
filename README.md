@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.0.6-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.0.7-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20C%23%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -23,18 +23,22 @@ the same stable C ABI, so the server exposes each feature once and all plugins g
 
 - **`native/`** - the C ABI (`falcon_api.h`) and header-only C++ classes built on top of it
 - **`internal/`** - support for internal plugins, which use the server's own C++ classes
-- **`dotnet/`** - deprecated, kept for existing C# plugins and given no new API: the `Falcon.PluginAPI` package: interop generated from `falcon_api.h` at
-  build time, C# classes mirroring the C++ ones, and the loader the server runs through the .NET runtime
+- **`dotnet/`** - deprecated, kept for existing C# plugins and given no new API: the `Falcon.PluginAPI` package:
+  interop generated from `falcon_api.h` at build time, C# classes covering the API up to the image maps, and the
+  loader the server runs through the .NET runtime
 - **`java/`** - the `falcon-plugin-api` Maven artifact for Java plugins: bindings generated from `falcon_api.h`
   at build time with the Foreign Function & Memory API, Java classes mirroring the C++ ones, and the loader the
   server runs in its embedded Java virtual machine
 - **`wasm/`** - the API for WebAssembly plugins: `falcon.wit`, which mirrors `falcon_api.h`, and a small C
   helper (`wasm/c/falcon_wasm.h`) over the bindings `wit-bindgen` generates from it
-- **`examples/`** - complete plugins, built by CI on every supported platform except the Wasm one, which builds
-  with its own `build.sh`
+- **`examples/`** - complete plugins. CI builds the native, Java and C# ones on every supported platform; the Wasm
+  one builds with its own `build.sh` and the internal one against a server SDK
+- **`tools/check_bindings.py`** - run by CI: fails when a function or an event of `falcon_api.h` is missing from
+  the C++ classes, the Java API or `falcon.wit`
 
-The C++ headers only talk to the server through the C ABI, so a plugin built with any compiler runs on
-any Falcon build of the same API major version.
+The C++ headers only talk to the server through the C ABI, so a plugin built with any compiler runs on any
+Falcon build of the same API major version whose API version is at least the one in its `plugin.json`, and whose
+function table is at least as large as the header it was built with (the C++ entry point checks it).
 
 ### Native and internal plugins
 
@@ -42,10 +46,11 @@ any Falcon build of the same API major version.
 |---|---|---|
 | Talks to the server through | the C ABI | the server's own headers and classes |
 | Can do | what the API exposes | anything a fork of Falcon can do |
-| Runs on | any server with the same API major version | only the exact server build it was compiled against |
+| Runs on | a server of the same major version, at least as new as its `api-version` | only the exact server build it was compiled against |
 | Compiler | any | the one that built the server, same version |
 
-An internal plugin includes headers such as `Block/Block.h` or `Actor/Mob/MobActor.h`, subclasses `Block`,
+An internal plugin includes headers such as `World/Level/Block/Block.h` or `World/Actor/Mob/MobActor.h` (the
+server build also forwards the older paths, such as `Block/Block.h`, which the example still uses), subclasses `Block`,
 `Item`, `MobActor`, `Goal` or `Command`, registers them with `FALCON_REGISTER_BLOCK`, `FALCON_REGISTER_ITEM`
 and `FALCON_REGISTER_ACTOR`, and calls any public function of the server. A lower priority number overrides a
 vanilla class.
@@ -95,10 +100,35 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.0",
+  "api-version": "1.0.7",
   "main": "MyPlugin"
 }
 ```
+
+`api-version` is the oldest server API the plugin accepts: the server refuses a plugin that asks for a newer one
+(another major version, a newer minor, or a newer patch of the same minor). Native and Java plugins need it; the
+other runtimes don't read it.
+
+### Rules every language shares
+
+These come from the C ABI and hold in C++, Java, C# and Wasm alike; `falcon_api.h` states them in full.
+
+- **One thread.** Plugin code runs on the server thread: events, commands, tasks, services. The work part of an
+  async job runs on one worker thread shared by every plugin: it must not touch players, entities, levels, items
+  or events, only its own data, then hand the result to the done callback, which runs on the server thread.
+- **Owned and borrowed items.** An item you create, copy or read from an inventory is yours: close it (`Item`
+  is closed by its destructor in C++, `close()` in Java and `Dispose()` in C#; Java also frees forgotten ones
+  some time after the garbage collector finds them). An item an event or a custom item handler gives you belongs
+  to the server: use it during the handler only.
+- **Short-lived handles.** A player or an entity can leave between two ticks. Keep its runtime id and look it up
+  again (`Server::entity(id)` in C++, `server().entity(id)` in Java); `valid()` only says the handle is not null.
+  Wasm plugins only ever see ids, so a stale one is simply not found.
+- **Strings.** The language bindings copy every string they receive. In C, a returned string lives until 32 more
+  strings were returned on the same thread.
+- **Events.** Handlers run from the lowest priority to `Monitor`. A `Monitor` handler can read but not change
+  anything. Setters that don't apply to an event do nothing.
+- **Registration window.** Custom blocks and entities register while the plugin loads (`onLoad`); custom items
+  until the end of `onEnable`. The rest registers at any time and goes away when the plugin is disabled.
 
 ### Services and custom events
 
@@ -121,7 +151,8 @@ falcon::CustomEventResult result = services().fire("quests:completed", "{\"quest
 ```
 
 A service belongs to the plugin that provided it and disappears when that plugin is disabled. Call services and
-fire custom events from the main thread.
+fire custom events from the main thread. Custom events are matched by name: subscribe with `services().on(name,
+...)`; `events().on<CustomEvent>` is refused at compile time in C++ and throws in Java and C#.
 
 ### Effects, attributes, sounds and particles
 
@@ -176,8 +207,9 @@ player.inventory().setEnderChestItem(0, *falcon::Item::create("minecraft:elytra"
 level.setSignText({12, 64, 10}, "Welcome!");
 ```
 
-Opening a container window that belongs to no block, such as a chest menu, is not part of the API yet: the server
-has no block-less container window.
+A plugin can also open a container window that belongs to no block, such as a chest menu, with
+`Player::openWindow` (`playerOpenWindow` in C): the client draws it from a block or an entity it knows, the items
+are the plugin's, moves in it fire `InventoryTransactionEvent` and a callback runs when it closes.
 
 ### Persistent data
 
@@ -343,7 +375,9 @@ events().on<falcon::PlayerTeleportEvent>([](falcon::PlayerTeleportEvent &event) 
 
 ### C# plugins
 
-The `dotnet` runtime is deprecated. Write new plugins for Wasm, native C++ or Java.
+The `dotnet` runtime is deprecated. Write new plugins for Wasm, native C++ or Java. The C# classes stop at the
+image maps (and events up to `PlayerFormResponseEvent`): later functions and events are not ported, though the
+generated interop in `Falcon.Interop.NativeApi.Table` reaches every function of the table.
 
 A C# plugin is a `net8.0` class library that references `Falcon.PluginAPI` and sets `EnableDynamicLoading`:
 
@@ -355,7 +389,7 @@ A C# plugin is a `net8.0` class library that references `Falcon.PluginAPI` and s
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Falcon.PluginAPI" Version="1.0.6" />
+    <PackageReference Include="Falcon.PluginAPI" Version="1.0.7" />
   </ItemGroup>
 </Project>
 ```
@@ -411,7 +445,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.0.6</version>
+    <version>1.0.7</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -440,7 +474,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.0.6",
+  "api-version": "1.0.7",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -450,12 +484,42 @@ full class name and `jar` defaults to `<name>.jar`:
 The server needs Java 22 or newer. It looks for it in `FALCON_JAVA_HOME`, then in `JAVA_HOME`, and passes the
 options in `FALCON_JAVA_OPTIONS` (for example `-Xmx1G`) to the virtual machine. All Java plugins share one
 virtual machine and one `falcon-plugin-api-<version>.jar`, which the server loads from `plugins/.java/`: keep it
-at least as new as the one the plugins were built against. Each plugin gets its own class loader, and objects
-that own native memory, such as a created `Item`, are `AutoCloseable`.
+at least as new as the one the plugins were built against and not newer than the server: the server picks the
+newest jar its API version allows. Each plugin gets its own class loader, and objects that own native memory, such
+as a created `Item`, are `AutoCloseable`. Unsigned C values (counts, ticks, runtime ids) are Java `int` and `long`:
+read a runtime id with `Long.toUnsignedString`, and pass no negative tick count (the scheduler refuses one).
 
 A plugin can compile against another plugin's jar (`provided` scope) and call its classes directly, with the
 same classes on both sides, as long as it lists that plugin in `depend` or `softdepend`: its class loader then
 looks in that plugin's jar before its own, so a class is never loaded twice.
+
+### Wasm plugins
+
+A Wasm plugin is a core WebAssembly module (not a component) built from `wasm/falcon.wit` with `wit-bindgen`:
+`examples/wasm/HelloWasm/build.sh` shows the C build with wasi-sdk. `wasm/c/falcon_wasm.h` wraps the common calls
+(events, commands, tasks) in plain C callbacks; the generated `falcon_plugin.h` reaches everything else, and the
+callbacks the helper doesn't use are weak so a plugin can define its own.
+
+```json
+{
+  "name": "HelloWasm",
+  "version": "1.0.0",
+  "runtime": "wasm",
+  "main": "HelloWasm.wasm"
+}
+```
+
+- **Versions.** The imports name the package version, `falcon:plugin@1.0.7`. The server accepts modules built for
+  1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
+- **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
+  them when done. Items an event or a handler gives are only valid during that call.
+- **Sandbox.** Each plugin has its own store. `server.properties` sets `wasm-plugin-memory-mb` (64),
+  `wasm-plugin-fuel` (instructions per call into the plugin, 10000000) and `wasm-plugin-disk-mb` (64, checked every
+  few seconds: over it the data folder turns read-only). WASI sees only the plugin's data folder, at `/`; standard
+  output and error go to the server log. There are no threads, so no `runAsync`.
+- **Traps.** A bad pointer or length, invalid UTF-8, a NaN or infinite coordinate, an unknown enum value, running
+  out of fuel or a trap in the plugin's own code stops the plugin for good: the server logs why, drops its event
+  subscriptions, tasks and services, and never calls it again.
 
 ### Internal plugins
 
@@ -468,8 +532,8 @@ falcon_add_internal_plugin(MyPlugin MyPlugin.cpp)
 ```
 
 ```cpp
-#include "Block/BlockClassRegistry.h"
-#include "Block/Blocks/SaplingBlock.h"
+#include "World/Level/Block/BlockClassRegistry.h"
+#include "World/Level/Block/SaplingBlock.h"
 
 #include <falcon/internal/InternalPlugin.hpp>
 
