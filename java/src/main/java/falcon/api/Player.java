@@ -444,6 +444,54 @@ public final class Player {
         return api().playerSendCommands(mHandle) != 0;
     }
 
+    /** Whether the player may toggle flight; a game mode change restores its default. */
+    public boolean allowFlight() {
+        return api().playerAllowFlight(mHandle) != 0;
+    }
+
+    public void setAllowFlight(boolean allowed) {
+        api().playerSetAllowFlight(mHandle, allowed ? 1 : 0);
+    }
+
+    public boolean isFlying() {
+        return api().playerIsFlying(mHandle) != 0;
+    }
+
+    public void setFlying(boolean flying) {
+        api().playerSetFlying(mHandle, flying ? 1 : 0);
+    }
+
+    /** The body scale; 1 is the normal size. */
+    public float scale() {
+        return api().playerScale(mHandle);
+    }
+
+    public boolean setScale(float scale) {
+        return api().playerSetScale(mHandle, scale) != 0;
+    }
+
+    /** Hides or shows this player for one viewer, also through later visibility updates. Main thread. */
+    public void setVisibleTo(Player viewer, boolean visible) {
+        api().playerSetVisibleTo(mHandle, viewer.handle(), visible ? 1 : 0);
+    }
+
+    /** Spawns this player for one viewer now; normal visibility resumes on the next update. */
+    public void spawnTo(Player viewer) {
+        api().playerSpawnTo(mHandle, viewer.handle());
+    }
+
+    public void despawnFrom(Player viewer) {
+        despawnFrom(viewer, true);
+    }
+
+    public void despawnFrom(Player viewer, boolean sendPacket) {
+        api().playerDespawnFrom(mHandle, viewer.handle(), sendPacket ? 1 : 0);
+    }
+
+    public boolean isSpawnedTo(Player viewer) {
+        return api().playerIsSpawnedTo(mHandle, viewer.handle()) != 0;
+    }
+
     public boolean closeForms() {
         return api().playerCloseForms(mHandle) != 0;
     }

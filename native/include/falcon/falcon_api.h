@@ -16,8 +16,60 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 0
-#define FALCON_API_VERSION_PATCH 6
+#define FALCON_API_VERSION_PATCH 7
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
+
+/*
+ * Rules that hold for the whole table.
+ *
+ * Versions. A patch release appends functions to FalconServerApi and never moves one; a minor release may add
+ * fields or types. The table reports only its major and minor version: compare FalconServerApi.size with the
+ * size you were built for before calling a function appended after 1.0.0, or require that size at load time.
+ *
+ * Threads. Every function runs on the server thread: in plugin callbacks, events, commands, tasks and the done
+ * callback of runAsync. The work callback of runAsync runs on one worker thread shared by every plugin and may
+ * only use plugin data: no player, entity, level, item, event or command function there. The functions marked
+ * "Main thread" below say it again where a mistake is easy.
+ *
+ * Strings. A returned const char * is borrowed. Unless a function says otherwise it lives in a ring of 32 slots
+ * per thread: copy it before 32 more string-returning calls. Strings passed in are copied during the call.
+ *
+ * Items. A FalconItem returned by itemCreate, itemCopy, the inventory, container, window, equipment and dropped
+ * item getters is owned: free it with itemDestroy. Items given by eventItem, eventResult, eventDropAt and the
+ * custom item handlers are borrowed: they belong to the server and stop being valid when the handler returns;
+ * never pass them to itemDestroy. Functions that take an item copy it.
+ *
+ * Players, entities and levels. These handles are valid during the callback that gave them. A player or an
+ * entity can be gone by the next tick: keep its runtime id (entityRuntimeId) and look it up with serverEntity.
+ * A level stays valid while its world is loaded.
+ *
+ * Events. Handlers run from FALCON_PRIORITY_LOWEST to FALCON_PRIORITY_MONITOR, in subscription order within a
+ * priority. A MONITOR handler sees the final values: every setter does nothing there. A setter that does not
+ * apply to the event being handled does nothing. Events fired from inside a handler nest at most 8 deep.
+ * eventPlayer, eventEntity and the other accessors return NULL, 0 or "" when the event carries no such value.
+ * Some accessors carry another meaning in some events:
+ *   eventAmount / eventPreviousAmount: the new and old value of what changes (damage, heal, food, experience,
+ *     redstone power, moisture, view distance, difficulty), a radius or a force for explosions, frost walker
+ *     and bows, seconds of fire for ENTITY_COMBUST_*, the client port for PLAYER_PRE_LOGIN, PLAYER_CREATION and
+ *     PLAYER_DUPLICATE_LOGIN, the action of PLAYER_EDIT_BOOK, 1 to set the spawn and 0 to explode for
+ *     PLAYER_RESPAWN_ANCHOR_USE, a fire chance as the previous amount of ENTITY_PRE_EXPLODE; for
+ *     PLAYER_LOGIN_ATTEMPT the previous amount is the client port and an amount set to 1 requires
+ *     authentication;
+ *   eventState: the new state of a toggle, weather or chunk generation, "pushing" for HOPPER_TRANSFER, the
+ *     front side for SIGN_CHANGE, the same account for PLAYER_DUPLICATE_LOGIN, required packs for
+ *     PLAYER_RESOURCE_PACK_OFFER, authentication for PLAYER_LOGIN_ATTEMPT, whether blocks break for
+ *     ENTITY_PRE_EXPLODE;
+ *   eventChunkX / eventChunkZ: the pages of PLAYER_EDIT_BOOK;
+ *   eventTo: the other chest of CHEST_PAIR, the destination of BLOCK_TELEPORT; eventFrom: the previous spawn of
+ *     SPAWN_CHANGE;
+ *   eventData / eventSetData: a JSON description the handler may rewrite for the events added after
+ *     FALCON_EVENT_PORTAL_CREATE that change blocks, skins, effects, options or recipients; the language
+ *     bindings name and document each one.
+ *
+ * Registration. Custom blocks and entities register during load (the entry function or onLoad); custom items
+ * until the end of onEnable. Commands, events, tasks, services and permissions register at any time and end
+ * when the plugin is disabled.
+ */
 
 typedef struct FalconPlugin FalconPlugin;
 typedef struct FalconPlayer FalconPlayer;
@@ -598,9 +650,12 @@ typedef struct FalconServerApi {
     FalconPlayer *(*senderPlayer)(FalconCommandSender *sender);
     void (*senderSendMessage)(FalconCommandSender *sender, const char *message);
 
+    /* delay 0 runs on the next tick; period 0 runs once */
     uint64_t (*scheduleTask)(FalconPlugin *plugin, FalconTask task, void *userData, uint64_t delayTicks,
                              uint64_t periodTicks);
+    /* work on the shared worker thread, then done on the server thread, exactly once, even after a disable */
     uint64_t (*runAsync)(FalconPlugin *plugin, FalconTask work, FalconTask done, void *userData);
+    /* scheduled tasks only: an async job always runs */
     void (*cancelTask)(uint64_t task);
 
     FalconEntity *(*eventEntity)(FalconEvent *event);
@@ -843,6 +898,7 @@ typedef struct FalconServerApi {
     FalconItem *(*playerEnderChestItem)(FalconPlayer *player, uint32_t slot);
     int (*playerSetEnderChestItem)(FalconPlayer *player, uint32_t slot, FalconItem *item);
 
+    /* text kept on the entity or item for this plugin only, saved with it; a NULL value removes the key */
     const char *(*entityData)(FalconPlugin *plugin, FalconEntity *entity, const char *key);
     int (*entitySetData)(FalconPlugin *plugin, FalconEntity *entity, const char *key, const char *value);
     uint32_t (*entityDataCount)(FalconPlugin *plugin, FalconEntity *entity);

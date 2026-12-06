@@ -22,6 +22,15 @@ namespace falcon {
         explicit Event(FalconEvent *handle) : mHandle(handle) {
         }
 
+        /** One of the FALCON_EVENT_* values. */
+        FalconEventType type() const {
+            return detail::api().eventType(mHandle);
+        }
+
+        bool isCancellable() const {
+            return detail::api().eventIsCancellable(mHandle) != 0;
+        }
+
         bool isCancelled() const {
             return detail::api().eventIsCancelled(mHandle) != 0;
         }
@@ -108,7 +117,7 @@ namespace falcon {
         }
 
         std::string message() const {
-            return detail::api().eventMessage(mHandle);
+            return detail::text(detail::api().eventMessage(mHandle));
         }
 
         void setMessage(const std::string &message) const {
@@ -121,13 +130,21 @@ namespace falcon {
         template<typename T>
         uint64_t on(std::function<void(T &)> handler, EventPriority priority = EventPriority::Normal,
                     bool ignoreCancelled = false) const {
-            auto *stored = detail::keep(std::make_unique<std::function<void(T &)>>(std::move(handler)));
-            return detail::api().subscribe(detail::plugin(), T::TYPE, (FalconEventPriority) priority,
-                                           ignoreCancelled ? 1 : 0, &dispatch<T>, stored);
+            // custom events are matched by name: an unnamed subscription would never fire
+            static_assert(T::TYPE != FALCON_EVENT_CUSTOM, "subscribe to custom events with services().on(name, ...)");
+            auto stored = std::make_shared<std::function<void(T &)>>(std::move(handler));
+            const uint64_t subscription = detail::api().subscribe(detail::plugin(), T::TYPE,
+                                                                  (FalconEventPriority) priority,
+                                                                  ignoreCancelled ? 1 : 0, &dispatch<T>, stored.get());
+            if (subscription != 0)
+                detail::gSubscriptions[subscription] = std::move(stored);
+            return subscription;
         }
 
+        /** Also ends subscriptions made with services().on. */
         void off(uint64_t subscription) const {
             detail::api().unsubscribe(subscription);
+            detail::retire(detail::gSubscriptions, subscription);
         }
 
     private:

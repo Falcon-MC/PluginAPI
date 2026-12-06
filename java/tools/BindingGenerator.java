@@ -280,12 +280,14 @@ public final class BindingGenerator {
     private void checkVersion(String version) {
         Constant major = mConstants.get("API_VERSION_MAJOR");
         Constant minor = mConstants.get("API_VERSION_MINOR");
-        if (major == null || minor == null) {
+        Constant patch = mConstants.get("API_VERSION_PATCH");
+        if (major == null || minor == null || patch == null) {
             throw new IllegalStateException("falcon_api.h does not define the API version");
         }
 
-        String expected = major.value() + "." + minor.value();
-        if (!version.equals(expected) && !version.startsWith(expected + ".") && !version.startsWith(expected + "-")) {
+        // the patch matters: each one appends functions to the table
+        String expected = major.value() + "." + minor.value() + "." + patch.value();
+        if (!version.equals(expected) && !version.startsWith(expected + "-")) {
             throw new IllegalStateException("The project version " + version + " does not match API " + expected
                                             + " in falcon_api.h");
         }

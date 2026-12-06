@@ -21,6 +21,11 @@ public final class EntityDamageEvent extends Event {
         return optionalEntity(api().eventAttacker(mHandle));
     }
 
+    /** What hit directly, such as the arrow the attacker shot; empty when the server knows none. */
+    public Optional<Entity> directSource() {
+        return eventTarget();
+    }
+
     public double amount() {
         return api().eventAmount(mHandle);
     }

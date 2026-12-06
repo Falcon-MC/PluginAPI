@@ -44,12 +44,17 @@ namespace falcon {
         using CustomHandler = std::function<void(CustomEvent &event)>;
 
         bool provide(const std::string &name, Handler handler) const {
-            auto *stored = detail::keep(std::make_unique<Handler>(std::move(handler)));
-            return detail::api().registerService(detail::plugin(), name.c_str(), &serve, stored) != 0;
+            auto stored = std::make_shared<Handler>(std::move(handler));
+            if (detail::api().registerService(detail::plugin(), name.c_str(), &serve, stored.get()) == 0)
+                return false;
+            detail::retire(detail::gServices, name);
+            detail::gServices[name] = std::move(stored);
+            return true;
         }
 
         void withdraw(const std::string &name) const {
             detail::api().unregisterService(detail::plugin(), name.c_str());
+            detail::retire(detail::gServices, name);
         }
 
         bool has(const std::string &name) const {
@@ -71,11 +76,21 @@ namespace falcon {
             return detail::text(response);
         }
 
+        /** The subscription ends with events().off or off. */
         uint64_t on(const std::string &name, CustomHandler handler, EventPriority priority = EventPriority::Normal,
                     bool ignoreCancelled = false) const {
-            auto *stored = detail::keep(std::make_unique<CustomHandler>(std::move(handler)));
-            return detail::api().subscribeCustomEvent(detail::plugin(), name.c_str(), (FalconEventPriority) priority,
-                                                      ignoreCancelled ? 1 : 0, &dispatch, stored);
+            auto stored = std::make_shared<CustomHandler>(std::move(handler));
+            const uint64_t subscription = detail::api().subscribeCustomEvent(
+                    detail::plugin(), name.c_str(), (FalconEventPriority) priority, ignoreCancelled ? 1 : 0, &dispatch,
+                    stored.get());
+            if (subscription != 0)
+                detail::gSubscriptions[subscription] = std::move(stored);
+            return subscription;
+        }
+
+        void off(uint64_t subscription) const {
+            detail::api().unsubscribe(subscription);
+            detail::retire(detail::gSubscriptions, subscription);
         }
 
         CustomEventResult fire(const std::string &name, const std::string &data = std::string(),

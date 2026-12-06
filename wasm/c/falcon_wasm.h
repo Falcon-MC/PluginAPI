@@ -1,7 +1,9 @@
 #ifndef FALCON_WASM_H
 #define FALCON_WASM_H
 
-/* plain callbacks over the wit-bindgen bindings; falcon_plugin.h stays usable for everything not wrapped */
+/* plain callbacks over the wit-bindgen bindings; falcon_plugin.h stays usable for everything not wrapped: the
+   exports this helper does not use (services, custom content, window close, on-load) are weak, a plugin defines
+   its own to replace them */
 
 #include "falcon_plugin.h"
 
@@ -50,6 +52,7 @@ void falcon_send(falcon_player player, const char *message);
 /* truncated to fit */
 const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size);
 
+/* the values of falcon_api.h, which CI keeps in step */
 #define FALCON_EVENT_PLAYER_JOIN 1u
 #define FALCON_EVENT_PLAYER_QUIT 2u
 #define FALCON_EVENT_PLAYER_CHAT 3u
@@ -140,6 +143,50 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_EVENT_ITEM_SPAWN 88u
 #define FALCON_EVENT_PORTAL_CREATE 89u
 #define FALCON_EVENT_WORLD_SAVE 90u
+#define FALCON_EVENT_BLOCK_DEATH 91u
+#define FALCON_EVENT_BLOCK_PRE_EXPLODE 92u
+#define FALCON_EVENT_BLOCK_TELEPORT 93u
+#define FALCON_EVENT_BLOCK_UPDATE 94u
+#define FALCON_EVENT_BREWING_FUEL_USE 95u
+#define FALCON_EVENT_CAMPFIRE_COOK 96u
+#define FALCON_EVENT_CHEST_PAIR 97u
+#define FALCON_EVENT_FARMLAND_HYDRATION_CHANGE 98u
+#define FALCON_EVENT_PRESSURE_PLATE_UPDATE 99u
+#define FALCON_EVENT_STRUCTURE_GROW 100u
+#define FALCON_EVENT_CHUNK_POPULATE 101u
+#define FALCON_EVENT_SPAWN_CHANGE 102u
+#define FALCON_EVENT_WORLD_DIFFICULTY_CHANGE 103u
+#define FALCON_EVENT_WORLD_INIT 104u
+#define FALCON_EVENT_ENTITY_BLOCK_CHANGE 105u
+#define FALCON_EVENT_ENTITY_FROST_WALKER 106u
+#define FALCON_EVENT_ENTITY_TRAMPLE_FARMLAND 107u
+#define FALCON_EVENT_AREA_EFFECT_CLOUD_APPLY 108u
+#define FALCON_EVENT_BREW_ITEM 110u
+#define FALCON_EVENT_UPDATE_NOTIFY 111u
+#define FALCON_EVENT_WORLD_SOUND 112u
+#define FALCON_EVENT_WORLD_PARTICLE 113u
+#define FALCON_EVENT_PLAYER_BLOCK_PICK 116u
+#define FALCON_EVENT_PLAYER_CHANGE_SKIN 117u
+#define FALCON_EVENT_PLAYER_CREATION 118u
+#define FALCON_EVENT_PLAYER_DATA_SAVE 119u
+#define FALCON_EVENT_PLAYER_DUPLICATE_LOGIN 120u
+#define FALCON_EVENT_PLAYER_EDIT_BOOK 121u
+#define FALCON_EVENT_PLAYER_ENCHANTING_OPTIONS 122u
+#define FALCON_EVENT_PLAYER_ENTITY_PICK 123u
+#define FALCON_EVENT_PLAYER_MISS_SWING 124u
+#define FALCON_EVENT_PLAYER_POST_CHUNK_SEND 125u
+#define FALCON_EVENT_PLAYER_RESOURCE_PACK_OFFER 126u
+#define FALCON_EVENT_PLAYER_RESPAWN_ANCHOR_USE 127u
+#define FALCON_EVENT_PLAYER_TOGGLE_GLIDE 128u
+#define FALCON_EVENT_PLAYER_TOGGLE_SWIM 129u
+#define FALCON_EVENT_PLAYER_VIEW_DISTANCE_CHANGE 130u
+#define FALCON_EVENT_ENTITY_COMBUST_BY_BLOCK 131u
+#define FALCON_EVENT_ENTITY_COMBUST_BY_ENTITY 132u
+#define FALCON_EVENT_ENTITY_PRE_EXPLODE 133u
+#define FALCON_EVENT_ENTITY_SHOOT_BOW 134u
+#define FALCON_EVENT_ITEM_DESPAWN 135u
+#define FALCON_EVENT_ITEM_MERGE 136u
+#define FALCON_EVENT_PLAYER_LOGIN_ATTEMPT 137u
 #define FALCON_GAME_MODE_SURVIVAL 0u
 #define FALCON_GAME_MODE_CREATIVE 1u
 #define FALCON_GAME_MODE_ADVENTURE 2u

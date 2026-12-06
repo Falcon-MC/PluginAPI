@@ -12,15 +12,18 @@ namespace falcon {
     public:
         using Event::Event;
 
-        /** Copies of the items that will drop. */
+        /** Copies of the items that will drop: changing one changes nothing until it is passed to setDrops. */
         std::vector<Item> drops() const {
             std::vector<Item> items;
             const uint32_t count = detail::api().eventDropCount(mHandle);
             items.reserve(count);
             for (uint32_t index = 0; index < count; ++index) {
                 FalconItem *item = detail::api().eventDropAt(mHandle, index);
-                if (item != nullptr)
-                    items.push_back(Item(Item::borrow(item)));
+                if (item == nullptr)
+                    continue;
+                // the copy constructor owns a copy; Item(Item::borrow(...)) would be elided into the borrowed one
+                const Item borrowed = Item::borrow(item);
+                items.push_back(borrowed);
             }
             return items;
         }

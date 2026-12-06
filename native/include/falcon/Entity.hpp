@@ -79,6 +79,25 @@ namespace falcon {
             detail::api().entitySetHealth(mHandle, health);
         }
 
+        /** Sets the base maximum health; the current health is lowered to it when above. */
+        bool setMaxHealth(float maximum) const {
+            return detail::api().entitySetMaxHealth(mHandle, maximum) != 0;
+        }
+
+        /** A copy of the stack a dropped item entity holds; empty for any other entity. */
+        std::optional<Item> droppedItem() const {
+            return Item::adopt(detail::api().itemEntityItem(mHandle));
+        }
+
+        /** Ticks before a dropped item can be picked up; 0 for any other entity. */
+        int32_t pickupDelay() const {
+            return detail::api().itemEntityPickupDelay(mHandle);
+        }
+
+        void setPickupDelay(int32_t ticks) const {
+            detail::api().itemEntitySetPickupDelay(mHandle, ticks);
+        }
+
         bool isAlive() const {
             return detail::api().entityIsAlive(mHandle) != 0;
         }

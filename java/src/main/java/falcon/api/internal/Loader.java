@@ -69,10 +69,19 @@ public final class Loader {
         long size = Integer.toUnsignedLong(table.get(ValueLayout.JAVA_INT, FalconAbi.ServerApi.SIZE));
         int major = table.get(ValueLayout.JAVA_INT, FalconAbi.ServerApi.VERSION_MAJOR);
         int minor = table.get(ValueLayout.JAVA_INT, FalconAbi.ServerApi.VERSION_MINOR);
-        if (major != FalconAbi.API_VERSION_MAJOR || size < expected) {
-            throw new IllegalStateException("the Java plugin API is built for API " + FalconAbi.API_VERSION_MAJOR + "."
-                                            + FalconAbi.API_VERSION_MINOR + ", the server provides " + major + "."
+        // the patch version is not in the table: its size tells which functions the server has
+        String built = FalconAbi.API_VERSION_MAJOR + "." + FalconAbi.API_VERSION_MINOR + "."
+                       + FalconAbi.API_VERSION_PATCH;
+        if (major != FalconAbi.API_VERSION_MAJOR) {
+            throw new IllegalStateException("the Java plugin API " + built + " needs a server with API major version "
+                                            + FalconAbi.API_VERSION_MAJOR + ", the server provides " + major + "."
                                             + minor);
+        }
+        if (size < expected) {
+            throw new IllegalStateException("the Java plugin API " + built + " needs a server with API " + built
+                                            + " or newer, the server provides an older " + major + "." + minor
+                                            + " (" + size + " of " + expected + " bytes of functions): put the "
+                                            + "falcon-plugin-api jar of the server's version in plugins/.java");
         }
         return Interop.bind(table);
     }

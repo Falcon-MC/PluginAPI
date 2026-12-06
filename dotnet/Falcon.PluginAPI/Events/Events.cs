@@ -18,6 +18,12 @@ namespace Falcon
                            bool ignoreCancelled = false) where T : Event, IEvent<T>
         {
             ArgumentNullException.ThrowIfNull(handler);
+            if (T.EventType == FalconConstants.EventCustom)
+            {
+                // custom events are matched by name: an unnamed subscription would never fire
+                throw new ArgumentException("Subscribe to custom events with Services.On(name, handler)");
+            }
+
             Action<nint> dispatch = handle =>
             {
                 handler(T.Create(handle));
@@ -29,14 +35,18 @@ namespace Falcon
             if (subscription == 0)
             {
                 PluginCallback.Release(userData);
+                return 0;
             }
 
+            PluginCallback.Subscriptions[subscription] = (nint)userData;
             return subscription;
         }
 
+        /// <summary>Ends a subscription, also one made with Services.On.</summary>
         public void Off(ulong subscription)
         {
             NativeApi.Table->unsubscribe(subscription);
+            PluginCallback.Retire(_plugin, PluginCallback.Subscriptions, subscription);
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

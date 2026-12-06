@@ -107,6 +107,61 @@ final class EventType<T extends Event> {
         register(ItemSpawnEvent.class, FalconAbi.EVENT_ITEM_SPAWN, ItemSpawnEvent::new);
         register(PortalCreateEvent.class, FalconAbi.EVENT_PORTAL_CREATE, PortalCreateEvent::new);
         register(WorldSaveEvent.class, FalconAbi.EVENT_WORLD_SAVE, WorldSaveEvent::new);
+        register(BlockDeathEvent.class, FalconAbi.EVENT_BLOCK_DEATH, BlockDeathEvent::new);
+        register(BlockPreExplodeEvent.class, FalconAbi.EVENT_BLOCK_PRE_EXPLODE, BlockPreExplodeEvent::new);
+        register(BlockTeleportEvent.class, FalconAbi.EVENT_BLOCK_TELEPORT, BlockTeleportEvent::new);
+        register(BlockUpdateEvent.class, FalconAbi.EVENT_BLOCK_UPDATE, BlockUpdateEvent::new);
+        register(BrewingFuelUseEvent.class, FalconAbi.EVENT_BREWING_FUEL_USE, BrewingFuelUseEvent::new);
+        register(CampfireCookEvent.class, FalconAbi.EVENT_CAMPFIRE_COOK, CampfireCookEvent::new);
+        register(ChestPairEvent.class, FalconAbi.EVENT_CHEST_PAIR, ChestPairEvent::new);
+        register(FarmlandHydrationChangeEvent.class, FalconAbi.EVENT_FARMLAND_HYDRATION_CHANGE,
+                FarmlandHydrationChangeEvent::new);
+        register(PressurePlateUpdateEvent.class, FalconAbi.EVENT_PRESSURE_PLATE_UPDATE, PressurePlateUpdateEvent::new);
+        register(StructureGrowEvent.class, FalconAbi.EVENT_STRUCTURE_GROW, StructureGrowEvent::new);
+        register(ChunkPopulateEvent.class, FalconAbi.EVENT_CHUNK_POPULATE, ChunkPopulateEvent::new);
+        register(SpawnChangeEvent.class, FalconAbi.EVENT_SPAWN_CHANGE, SpawnChangeEvent::new);
+        register(WorldDifficultyChangeEvent.class, FalconAbi.EVENT_WORLD_DIFFICULTY_CHANGE,
+                WorldDifficultyChangeEvent::new);
+        register(WorldInitEvent.class, FalconAbi.EVENT_WORLD_INIT, WorldInitEvent::new);
+        register(EntityBlockChangeEvent.class, FalconAbi.EVENT_ENTITY_BLOCK_CHANGE, EntityBlockChangeEvent::new);
+        register(EntityFrostWalkerEvent.class, FalconAbi.EVENT_ENTITY_FROST_WALKER, EntityFrostWalkerEvent::new);
+        register(EntityTrampleFarmlandEvent.class, FalconAbi.EVENT_ENTITY_TRAMPLE_FARMLAND,
+                EntityTrampleFarmlandEvent::new);
+        register(AreaEffectCloudApplyEvent.class, FalconAbi.EVENT_AREA_EFFECT_CLOUD_APPLY,
+                AreaEffectCloudApplyEvent::new);
+        register(BrewItemEvent.class, FalconAbi.EVENT_BREW_ITEM, BrewItemEvent::new);
+        register(UpdateNotifyEvent.class, FalconAbi.EVENT_UPDATE_NOTIFY, UpdateNotifyEvent::new);
+        register(WorldSoundEvent.class, FalconAbi.EVENT_WORLD_SOUND, WorldSoundEvent::new);
+        register(WorldParticleEvent.class, FalconAbi.EVENT_WORLD_PARTICLE, WorldParticleEvent::new);
+        register(PlayerBlockPickEvent.class, FalconAbi.EVENT_PLAYER_BLOCK_PICK, PlayerBlockPickEvent::new);
+        register(PlayerChangeSkinEvent.class, FalconAbi.EVENT_PLAYER_CHANGE_SKIN, PlayerChangeSkinEvent::new);
+        register(PlayerCreationEvent.class, FalconAbi.EVENT_PLAYER_CREATION, PlayerCreationEvent::new);
+        register(PlayerDataSaveEvent.class, FalconAbi.EVENT_PLAYER_DATA_SAVE, PlayerDataSaveEvent::new);
+        register(PlayerDuplicateLoginEvent.class, FalconAbi.EVENT_PLAYER_DUPLICATE_LOGIN,
+                PlayerDuplicateLoginEvent::new);
+        register(PlayerEditBookEvent.class, FalconAbi.EVENT_PLAYER_EDIT_BOOK, PlayerEditBookEvent::new);
+        register(PlayerEnchantingOptionsEvent.class, FalconAbi.EVENT_PLAYER_ENCHANTING_OPTIONS,
+                PlayerEnchantingOptionsEvent::new);
+        register(PlayerEntityPickEvent.class, FalconAbi.EVENT_PLAYER_ENTITY_PICK, PlayerEntityPickEvent::new);
+        register(PlayerMissSwingEvent.class, FalconAbi.EVENT_PLAYER_MISS_SWING, PlayerMissSwingEvent::new);
+        register(PlayerPostChunkSendEvent.class, FalconAbi.EVENT_PLAYER_POST_CHUNK_SEND, PlayerPostChunkSendEvent::new);
+        register(PlayerResourcePackOfferEvent.class, FalconAbi.EVENT_PLAYER_RESOURCE_PACK_OFFER,
+                PlayerResourcePackOfferEvent::new);
+        register(PlayerRespawnAnchorUseEvent.class, FalconAbi.EVENT_PLAYER_RESPAWN_ANCHOR_USE,
+                PlayerRespawnAnchorUseEvent::new);
+        register(PlayerToggleGlideEvent.class, FalconAbi.EVENT_PLAYER_TOGGLE_GLIDE, PlayerToggleGlideEvent::new);
+        register(PlayerToggleSwimEvent.class, FalconAbi.EVENT_PLAYER_TOGGLE_SWIM, PlayerToggleSwimEvent::new);
+        register(PlayerViewDistanceChangeEvent.class, FalconAbi.EVENT_PLAYER_VIEW_DISTANCE_CHANGE,
+                PlayerViewDistanceChangeEvent::new);
+        register(EntityCombustByBlockEvent.class, FalconAbi.EVENT_ENTITY_COMBUST_BY_BLOCK,
+                EntityCombustByBlockEvent::new);
+        register(EntityCombustByEntityEvent.class, FalconAbi.EVENT_ENTITY_COMBUST_BY_ENTITY,
+                EntityCombustByEntityEvent::new);
+        register(EntityPreExplodeEvent.class, FalconAbi.EVENT_ENTITY_PRE_EXPLODE, EntityPreExplodeEvent::new);
+        register(EntityShootBowEvent.class, FalconAbi.EVENT_ENTITY_SHOOT_BOW, EntityShootBowEvent::new);
+        register(ItemDespawnEvent.class, FalconAbi.EVENT_ITEM_DESPAWN, ItemDespawnEvent::new);
+        register(ItemMergeEvent.class, FalconAbi.EVENT_ITEM_MERGE, ItemMergeEvent::new);
+        register(PlayerLoginAttemptEvent.class, FalconAbi.EVENT_PLAYER_LOGIN_ATTEMPT, PlayerLoginAttemptEvent::new);
     }
 
     private final int mId;

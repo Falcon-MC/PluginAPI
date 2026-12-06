@@ -143,7 +143,7 @@ public class GenerateFalconBindings : Task
 
     private static string ConstantDeclaration(string name, string value)
     {
-        Match number = Regex.Match(value, @"^(0[xX][0-9a-fA-F]+|\d+)([uU]?)$");
+        Match number = Regex.Match(value, @"^(0[xX][0-9a-fA-F]+|-?\d+)([uU]?)$");
         if (number.Success)
         {
             string type = number.Groups[2].Value.Length > 0 ? "uint" : "int";

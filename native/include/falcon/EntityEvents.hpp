@@ -45,6 +45,14 @@ namespace falcon {
             return Entity(source);
         }
 
+        /** What hit directly, such as the arrow the attacker shot; empty when the server knows none. */
+        std::optional<Entity> directSource() const {
+            FalconEntity *source = detail::api().eventTarget(mHandle);
+            if (source == nullptr)
+                return std::nullopt;
+            return Entity(source);
+        }
+
         double amount() const {
             return detail::api().eventAmount(mHandle);
         }
@@ -279,8 +287,329 @@ namespace falcon {
             detail::api().eventSetTo(mHandle, position.raw());
         }
 
+        /** The destination level when the teleport changes level; empty within the same level. */
+        std::optional<Level> level() const {
+            FalconLevel *destination = detail::api().eventLevel(mHandle);
+            if (destination == nullptr)
+                return std::nullopt;
+            return Level(destination);
+        }
+
+        /** Sends the teleport to another level; false when this teleport has no destination level. */
+        bool setLevel(const Level &level) const {
+            return detail::api().eventSetTeleportLevel(mHandle, level.handle()) != 0;
+        }
+
         std::string cause() const {
             return detail::text(detail::api().eventCause(mHandle));
+        }
+    };
+
+    /** An entity changes a block, such as an enderman taking one or a falling block landing. */
+    class EntityBlockChangeEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_BLOCK_CHANGE;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        /** The block it leaves there. */
+        std::string blockName() const {
+            return detail::text(detail::api().eventBlockName(mHandle));
+        }
+
+        /** The block it leaves as JSON, {"name": ..., "states": {...}}. */
+        std::string newBlock() const {
+            return detail::text(detail::api().eventData(mHandle));
+        }
+
+        /** Replaces the block it leaves; JSON the server cannot read cancels the change. */
+        void setNewBlock(const std::string &json) const {
+            detail::api().eventSetData(mHandle, json.c_str());
+        }
+    };
+
+    /** Frost walker freezes the liquid around a player. */
+    class EntityFrostWalkerEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_FROST_WALKER;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos center() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        int32_t radius() const {
+            return static_cast<int32_t>(detail::api().eventAmount(mHandle));
+        }
+
+        /** A negative radius cancels it; capped at 64. */
+        void setRadius(int32_t value) const {
+            detail::api().eventSetAmount(mHandle, static_cast<double>(value));
+        }
+
+        /** JSON {"liquid": the block it freezes, "target": the block it becomes}. */
+        std::string blocks() const {
+            return detail::text(detail::api().eventData(mHandle));
+        }
+
+        /** Changes both blocks; JSON the server cannot read cancels it. */
+        void setBlocks(const std::string &json) const {
+            detail::api().eventSetData(mHandle, json.c_str());
+        }
+    };
+
+    /** An entity tramples farmland back into dirt. */
+    class EntityTrampleFarmlandEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_TRAMPLE_FARMLAND;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+    };
+
+    /** A lingering cloud applies its effects. */
+    class AreaEffectCloudApplyEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_AREA_EFFECT_CLOUD_APPLY;
+
+        using Event::Event;
+
+        Entity cloud() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        /**
+         * JSON {"entities": [runtime ids], "effects": [[id, duration, amplifier, particles, ambient], ...], "age",
+         * "maxAge", "radius", "radiusChangeOnUse", "radiusChangePerTick", "reapplicationDelay"}.
+         */
+        std::string details() const {
+            return detail::text(detail::api().eventData(mHandle));
+        }
+
+        /** Only "effects" is read back. */
+        void setDetails(const std::string &json) const {
+            detail::api().eventSetData(mHandle, json.c_str());
+        }
+    };
+
+    /** An entity catches fire from a block. */
+    class EntityCombustByBlockEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_COMBUST_BY_BLOCK;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        /** How long it burns. */
+        double seconds() const {
+            return detail::api().eventAmount(mHandle);
+        }
+
+        /** 0 or less cancels it. */
+        void setSeconds(double value) const {
+            detail::api().eventSetAmount(mHandle, value);
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        /** The burning block. */
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+    };
+
+    /** An entity catches fire from an entity. */
+    class EntityCombustByEntityEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_COMBUST_BY_ENTITY;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        /** How long it burns. */
+        double seconds() const {
+            return detail::api().eventAmount(mHandle);
+        }
+
+        /** 0 or less cancels it. */
+        void setSeconds(double value) const {
+            detail::api().eventSetAmount(mHandle, value);
+        }
+
+        /** The entity that set it on fire. */
+        std::optional<Entity> source() const {
+            FalconEntity *entity = detail::api().eventAttacker(mHandle);
+            if (entity == nullptr)
+                return std::nullopt;
+            return Entity(entity);
+        }
+    };
+
+    /** An entity is about to explode, such as a creeper or a TNT. */
+    class EntityPreExplodeEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_PRE_EXPLODE;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        Vec3 position() const {
+            return Vec3::from(detail::api().eventPosition(mHandle));
+        }
+
+        double radius() const {
+            return detail::api().eventAmount(mHandle);
+        }
+
+        /** 0 or less cancels the explosion; capped at 128. */
+        void setRadius(double value) const {
+            detail::api().eventSetAmount(mHandle, value);
+        }
+
+        bool breaksBlocks() const {
+            return detail::api().eventState(mHandle) != 0;
+        }
+
+        /** From 0 to 1. */
+        double fireChance() const {
+            return detail::api().eventPreviousAmount(mHandle);
+        }
+
+        /** Changes the explosion: JSON {"breakBlocks": bool, "fireChance": 0 to 1}, either key optional. */
+        void setOptions(const std::string &json) const {
+            detail::api().eventSetData(mHandle, json.c_str());
+        }
+    };
+
+    /** A player shoots a bow or a crossbow. */
+    class EntityShootBowEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_SHOOT_BOW;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        /** The projectile about to fly. */
+        std::optional<Entity> projectile() const {
+            FalconEntity *entity = detail::api().eventTarget(mHandle);
+            if (entity == nullptr)
+                return std::nullopt;
+            return Entity(entity);
+        }
+
+        /** A copy of the weapon. */
+        Item bow() const {
+            return Item::borrow(detail::api().eventItem(mHandle));
+        }
+
+        double force() const {
+            return detail::api().eventAmount(mHandle);
+        }
+
+        /** A negative force cancels it; capped at 128. */
+        void setForce(double value) const {
+            detail::api().eventSetAmount(mHandle, value);
+        }
+
+        /** The runtime id, in decimal, of an entity shot in place of the projectile. */
+        void setReplacement(const std::string &json) const {
+            detail::api().eventSetData(mHandle, json.c_str());
+        }
+    };
+
+    /** A dropped item is about to despawn. */
+    class ItemDespawnEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ITEM_DESPAWN;
+
+        using Event::Event;
+
+        /** The dropped item entity. */
+        Entity item() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+    };
+
+    /** A dropped item merges into another. */
+    class ItemMergeEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ITEM_MERGE;
+
+        using Event::Event;
+
+        /** The item that disappears. */
+        Entity item() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        /** The item that grows. */
+        std::optional<Entity> into() const {
+            FalconEntity *entity = detail::api().eventTarget(mHandle);
+            if (entity == nullptr)
+                return std::nullopt;
+            return Entity(entity);
         }
     };
 }

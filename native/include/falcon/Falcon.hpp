@@ -25,6 +25,7 @@
 #include "falcon/PlayerInventory.hpp"
 #include "falcon/Plugin.hpp"
 #include "falcon/Recipes.hpp"
+#include "falcon/ResourcePacks.hpp"
 #include "falcon/Scheduler.hpp"
 #include "falcon/Scoreboard.hpp"
 #include "falcon/Server.hpp"

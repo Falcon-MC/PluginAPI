@@ -34,6 +34,10 @@ public final class Events {
     public <T extends Event> long on(Class<T> type, Consumer<? super T> handler, EventPriority priority,
                                      boolean ignoreCancelled) {
         Objects.requireNonNull(handler, "handler");
+        if (type == CustomEvent.class) {
+            // custom events are matched by name: an unnamed subscription would never fire
+            throw new IllegalArgumentException("Subscribe to custom events with services().on(name, handler)");
+        }
         EventType<T> eventType = EventType.of(type);
         MemorySegment userData = Upcalls.register(new Subscription<>(mContext, eventType, handler));
         long id = Interop.api().subscribe(mContext.handle(), eventType.id(), priority.value(), ignoreCancelled ? 1 : 0,
@@ -41,6 +45,7 @@ public final class Events {
         return remember(id, userData);
     }
 
+    /** Ends a subscription of this plugin; subscriptions made with services().on end with services().off. */
     public void off(long subscription) {
         Interop.api().unsubscribe(subscription);
         MemorySegment userData = mSubscriptions.remove(subscription);
@@ -60,6 +65,7 @@ public final class Events {
 
     private static void dispatch(MemorySegment event, MemorySegment userData) {
         try {
+            Interop.releaseCollected();
             Subscription<?> subscription = Upcalls.target(userData, Subscription.class);
             if (subscription != null) {
                 subscription.fire(event);
