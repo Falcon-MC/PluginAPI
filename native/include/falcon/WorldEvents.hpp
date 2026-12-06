@@ -1065,4 +1065,113 @@ namespace falcon {
             detail::api().eventSetData(mHandle, json.c_str());
         }
     };
+    /** A button was pushed. */
+    class ButtonPushEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_BUTTON_PUSH;
+
+        using Event::Event;
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        /** What pushed it; empty for a projectile or a command. */
+        std::optional<Entity> source() const {
+            FalconEntity *entity = detail::api().eventEntity(mHandle);
+            if (entity == nullptr)
+                return std::nullopt;
+            return Entity(entity);
+        }
+
+        /** Set when a player did it. */
+        std::optional<Player> player() const {
+            FalconPlayer *player = detail::api().eventPlayer(mHandle);
+            if (player == nullptr)
+                return std::nullopt;
+            return Player(player);
+        }
+    };
+
+    /** A player flipped a lever. */
+    class LeverActionEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_LEVER_ACTION;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        bool powered() const {
+            return detail::api().eventState(mHandle) != 0;
+        }
+    };
+
+    /** A tripwire was tripped or released. */
+    class TripWireTripEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_TRIPWIRE_TRIP;
+
+        using Event::Event;
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        bool powered() const {
+            return detail::api().eventState(mHandle) != 0;
+        }
+    };
+
+    /** A projectile hit a target block. */
+    class TargetBlockHitEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_TARGET_BLOCK_HIT;
+
+        using Event::Event;
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        BlockPos position() const {
+            return BlockPos::from(detail::api().eventBlockPosition(mHandle));
+        }
+
+        /** Where it hit. */
+        Vec3 hit() const {
+            return Vec3::from(detail::api().eventPosition(mHandle));
+        }
+
+        /** The redstone power it now gives. */
+        int32_t power() const {
+            return (int32_t) detail::api().eventAmount(mHandle);
+        }
+
+        int32_t previousPower() const {
+            return (int32_t) detail::api().eventPreviousAmount(mHandle);
+        }
+
+        Entity projectile() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+    };
 }

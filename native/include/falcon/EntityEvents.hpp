@@ -612,4 +612,39 @@ namespace falcon {
             return Entity(entity);
         }
     };
+    /** An entity is about to leave the world: removed, despawned or unloaded with its chunk. */
+    class EntityRemoveEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_REMOVE;
+
+        using Event::Event;
+
+        Entity entity() const {
+            return Entity(detail::api().eventEntity(mHandle));
+        }
+
+        Level level() const {
+            return Level(detail::api().eventLevel(mHandle));
+        }
+
+        Vec3 position() const {
+            return Vec3::from(detail::api().eventPosition(mHandle));
+        }
+    };
+
+    /** A player hit an entity, whether or not it took damage. */
+    class PlayerHitEntityEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_ENTITY_HIT_ENTITY;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+
+        Entity target() const {
+            return Entity(detail::api().eventTarget(mHandle));
+        }
+    };
 }

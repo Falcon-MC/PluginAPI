@@ -101,6 +101,7 @@ typedef uint32_t FalconEventType;
 #define FALCON_EVENT_BLOCK_PLACE 5u
 #define FALCON_EVENT_PLAYER_INTERACT_BLOCK 6u
 #define FALCON_EVENT_ENTITY_DAMAGE 7u
+/* ENTITY_DEATH: eventAttacker is whoever dealt the fatal damage, a mob or a player; NULL for the environment */
 #define FALCON_EVENT_ENTITY_DEATH 8u
 #define FALCON_EVENT_PLAYER_DEATH 9u
 #define FALCON_EVENT_PLAYER_RESPAWN 10u
@@ -119,11 +120,14 @@ typedef uint32_t FalconEventType;
 #define FALCON_EVENT_SERVER_TICK 23u
 #define FALCON_EVENT_PLAYER_GAME_MODE_CHANGE 24u
 #define FALCON_EVENT_PLAYER_CHANGE_DIMENSION 25u
+/* PROJECTILE_HIT: eventAttacker is the entity that shot it, a mob or a player */
 #define FALCON_EVENT_PROJECTILE_HIT 26u
 #define FALCON_EVENT_EXPLOSION 27u
 #define FALCON_EVENT_FIRE_SPREAD 28u
 #define FALCON_EVENT_BLOCK_BURN 29u
 #define FALCON_EVENT_CUSTOM 30u
+/* PLAYER_PRE_LOGIN is the login after authentication, the ban list, the allow list and the player limit: the
+   player's name, XUID and client data are known; cancelling refuses the login with eventMessage as the reason */
 #define FALCON_EVENT_PLAYER_PRE_LOGIN 31u
 #define FALCON_EVENT_PLAYER_TOGGLE_SNEAK 32u
 #define FALCON_EVENT_PLAYER_TOGGLE_SPRINT 33u
@@ -183,8 +187,11 @@ typedef uint32_t FalconEventType;
 #define FALCON_EVENT_ANVIL_USE 87u
 #define FALCON_EVENT_ITEM_SPAWN 88u
 #define FALCON_EVENT_PORTAL_CREATE 89u
+/* WORLD_SAVE fires as a save starts, before anything is written: what a handler changes is saved with it */
 #define FALCON_EVENT_WORLD_SAVE 90u
 #define FALCON_EVENT_BLOCK_DEATH 91u
+/* BLOCK_PRE_EXPLODE: eventAmount the radius (128 at most); eventData starts as {"breaks":bool,"fire":chance} and
+   is read back */
 #define FALCON_EVENT_BLOCK_PRE_EXPLODE 92u
 #define FALCON_EVENT_BLOCK_TELEPORT 93u
 #define FALCON_EVENT_BLOCK_UPDATE 94u
@@ -195,7 +202,10 @@ typedef uint32_t FalconEventType;
 #define FALCON_EVENT_PRESSURE_PLATE_UPDATE 99u
 #define FALCON_EVENT_STRUCTURE_GROW 100u
 #define FALCON_EVENT_CHUNK_POPULATE 101u
+/* SPAWN_CHANGE: eventFrom the previous world spawn, eventTo the new one */
 #define FALCON_EVENT_SPAWN_CHANGE 102u
+/* WORLD_DIFFICULTY_CHANGE fires once per change: the difficulty is server-wide, eventLevel is the default world's
+   overworld */
 #define FALCON_EVENT_WORLD_DIFFICULTY_CHANGE 103u
 #define FALCON_EVENT_WORLD_INIT 104u
 #define FALCON_EVENT_ENTITY_BLOCK_CHANGE 105u
@@ -223,11 +233,92 @@ typedef uint32_t FalconEventType;
 #define FALCON_EVENT_PLAYER_VIEW_DISTANCE_CHANGE 130u
 #define FALCON_EVENT_ENTITY_COMBUST_BY_BLOCK 131u
 #define FALCON_EVENT_ENTITY_COMBUST_BY_ENTITY 132u
+/* ENTITY_PRE_EXPLODE: eventAmount the size (128 at most); eventData starts as
+   {"breakBlocks":bool,"fireChance":chance} and is read back */
 #define FALCON_EVENT_ENTITY_PRE_EXPLODE 133u
+/* ENTITY_SHOOT_BOW: eventData starts as the projectile's runtime id; another entity's runtime id shoots that one in
+   its place */
 #define FALCON_EVENT_ENTITY_SHOOT_BOW 134u
 #define FALCON_EVENT_ITEM_DESPAWN 135u
 #define FALCON_EVENT_ITEM_MERGE 136u
 #define FALCON_EVENT_PLAYER_LOGIN_ATTEMPT 137u
+/* Outcome events: they fire once the action happened, after every cancellable listener, so none of them can be
+   cancelled and nothing written in them is applied. */
+/* a player broke a block: eventBlockPosition, eventBlockName (what stood there), eventItem the held item before the
+   break and eventResult after its wear, both snapshots */
+#define FALCON_EVENT_BLOCK_BREAK_AFTER 138u
+/* a player placed a block: eventBlockPosition, eventBlockName */
+#define FALCON_EVENT_BLOCK_PLACE_AFTER 139u
+/* a chat line went out: eventMessage; eventState is 1 for a private message (/tell), 0 for the public chat */
+#define FALCON_EVENT_PLAYER_CHAT_AFTER 140u
+/* a player appeared in the world: eventState is 1 for the first spawn after joining, 0 for a respawn */
+#define FALCON_EVENT_PLAYER_SPAWN 141u
+/* a player finished joining, after the join message went out */
+#define FALCON_EVENT_PLAYER_JOIN_AFTER 142u
+/* a player left: eventCause is their name; eventPlayer is NULL once the player is gone */
+#define FALCON_EVENT_PLAYER_LEAVE_AFTER 143u
+/* a player's game mode changed: eventGameMode, eventPreviousGameMode */
+#define FALCON_EVENT_PLAYER_GAME_MODE_CHANGE_AFTER 144u
+/* a player took damage: eventAmount the damage dealt, eventCause the death message key of the source */
+#define FALCON_EVENT_ENTITY_HURT_AFTER 145u
+/* a player died: eventCause the death message key of the source */
+#define FALCON_EVENT_ENTITY_DIE_AFTER 146u
+/* a player used an item: eventBlockName is the item's identifier */
+#define FALCON_EVENT_PLAYER_ITEM_USE_AFTER 147u
+/* a player started or finished using an item that takes time (food, bows, shields...): eventBlockName is the
+   item's identifier, eventAmount the use duration in ticks */
+#define FALCON_EVENT_PLAYER_ITEM_START_USE 148u
+#define FALCON_EVENT_PLAYER_ITEM_COMPLETE_USE 149u
+/* an effect was given to a player: eventEffect */
+#define FALCON_EVENT_ENTITY_EFFECT_ADD_AFTER 150u
+/* a player selected another hotbar slot: eventAmount the new slot, eventPreviousAmount the old one, eventBlockName
+   the identifier of the item now held */
+#define FALCON_EVENT_PLAYER_HOTBAR_SLOT_CHANGE 151u
+/* a player picked an item up: eventBlockName the item's identifier, eventAmount the count */
+#define FALCON_EVENT_ENTITY_ITEM_PICKUP_AFTER 152u
+/* a plugin was enabled or disabled (not fired to the plugin itself): eventCause its name, eventData its version */
+#define FALCON_EVENT_PLUGIN_ENABLE 153u
+#define FALCON_EVENT_PLUGIN_DISABLE 154u
+/* the server listens and the startup worlds and scripts are loaded */
+#define FALCON_EVENT_SERVER_STARTED 155u
+/* the server is stopping, before plugins are disabled */
+#define FALCON_EVENT_SERVER_STOPPING 156u
+/* Cancellable: a player is about to be kicked by a command, a plugin, a script or the idle timer. eventMessage
+   reads and replaces the reason; eventCause is "kick" or "idle". Disconnects for bad packets or exploits never
+   fire it. */
+#define FALCON_EVENT_PLAYER_KICK 157u
+/* an entity is about to leave the world (removed, despawned or unloaded with its chunk): eventEntity, eventLevel */
+#define FALCON_EVENT_ENTITY_REMOVE 158u
+/* Cancellable: a game rule is about to change in a world: eventCause the rule's name, eventData the new value as
+   text, eventWorldName and eventLevel the world's */
+#define FALCON_EVENT_GAMERULE_CHANGE 159u
+/* a button was pushed: eventLevel, eventBlockPosition, eventEntity what pushed it (NULL for a projectile or a
+   command), eventPlayer when a player did */
+#define FALCON_EVENT_BUTTON_PUSH 160u
+/* a player flipped a lever: eventLevel, eventBlockPosition, eventState whether it is now powered */
+#define FALCON_EVENT_LEVER_ACTION 161u
+/* a tripwire was tripped or released: eventLevel, eventBlockPosition, eventState whether it is now powered */
+#define FALCON_EVENT_TRIPWIRE_TRIP 162u
+/* a projectile hit a target block: eventLevel, eventBlockPosition, eventPosition where it hit, eventAmount the
+   redstone power it now gives and eventPreviousAmount the power before, eventEntity the projectile */
+#define FALCON_EVENT_TARGET_BLOCK_HIT 163u
+/* a player started breaking a block: eventBlockPosition, eventBlockFace */
+#define FALCON_EVENT_PLAYER_START_BREAKING_BLOCK 164u
+/* a player stopped breaking a block before it broke: eventBlockPosition, eventBlockFace, eventAmount the progress
+   from 0 to 1 */
+#define FALCON_EVENT_PLAYER_CANCEL_BREAKING_BLOCK 165u
+/* a player hit an entity, whether or not it took damage: eventPlayer, eventEntity the player, eventTarget the
+   entity hit */
+#define FALCON_EVENT_ENTITY_HIT_ENTITY 166u
+/* a player punched a block: eventBlockPosition, eventBlockFace, eventBlockName */
+#define FALCON_EVENT_ENTITY_HIT_BLOCK 167u
+/* Cancellable: a player is about to attack an entity, before any damage, knockback or wear: eventPlayer, eventEntity
+   the player, eventTarget the entity, eventItem a snapshot of the held item. Scripts' attack listeners run first;
+   eventIsCancelled tells whether one cancelled it. */
+#define FALCON_EVENT_PLAYER_ITEM_ATTACK_ENTITY 168u
+/* Cancellable: exhaustion is about to be added to a player (moving, jumping, attacking, healing...): eventAmount
+   reads and changes it, never below 0 */
+#define FALCON_EVENT_PLAYER_EXHAUST 169u
 
 typedef uint32_t FalconGameMode;
 #define FALCON_GAME_MODE_SURVIVAL 0u
@@ -770,12 +861,17 @@ typedef struct FalconServerApi {
     void (*playerKick)(FalconPlayer *player, const char *reason);
     void (*broadcastMessage)(const char *message);
 
+    /* 0, with an error in the log, for an unknown type, CUSTOM (use subscribeCustomEvent), a priority above MONITOR
+       or a NULL handler. ignoreCancelled skips the handler while the event is cancelled. Where scripts listen to the
+       same server event (PLAYER_CHAT, the outcome events, PLAYER_ITEM_ATTACK_ENTITY), plugin handlers run after
+       them, so a MONITOR handler sees the final outcome. */
     uint64_t (*subscribe)(FalconPlugin *plugin, FalconEventType type, FalconEventPriority priority,
                           int ignoreCancelled, FalconEventHandler handler, void *userData);
     void (*unsubscribe)(uint64_t subscription);
     FalconEventType (*eventType)(FalconEvent *event);
     int (*eventIsCancellable)(FalconEvent *event);
     int (*eventIsCancelled)(FalconEvent *event);
+    /* does nothing on an event that cannot be cancelled (eventIsCancellable) or in a MONITOR handler */
     void (*eventSetCancelled)(FalconEvent *event, int cancelled);
     FalconPlayer *(*eventPlayer)(FalconEvent *event);
     const char *(*eventMessage)(FalconEvent *event);
@@ -800,14 +896,19 @@ typedef struct FalconServerApi {
     uint32_t (*eventBlockFace)(FalconEvent *event);
     const char *(*eventBlockName)(FalconEvent *event);
     double (*eventAmount)(FalconEvent *event);
+    /* NaN and infinities are refused; each event clamps the value to what the game accepts */
     void (*eventSetAmount)(FalconEvent *event, double amount);
     const char *(*eventCause)(FalconEvent *event);
     FalconVec3 (*eventFrom)(FalconEvent *event);
     FalconVec3 (*eventTo)(FalconEvent *event);
+    /* NaN and infinities are refused */
     void (*eventSetTo)(FalconEvent *event, FalconVec3 position);
+    /* A snapshot of the event's item, borrowed for the event: changing it changes nothing in the game, except on
+       ITEM_SPAWN where it is the stack about to drop. */
     FalconItem *(*eventItem)(FalconEvent *event);
     uint32_t (*eventPacketId)(FalconEvent *event);
     const uint8_t *(*eventPacketData)(FalconEvent *event, uint32_t *length);
+    /* does nothing where the bytes are only shown: WORLD_SOUND, WORLD_PARTICLE, PLAYER_LOGIN_ATTEMPT */
     void (*eventSetPacketData)(FalconEvent *event, const uint8_t *data, uint32_t length);
 
     FalconEntity *(*playerEntity)(FalconPlayer *player);
@@ -914,6 +1015,8 @@ typedef struct FalconServerApi {
     FalconVec3 (*eventPosition)(FalconEvent *event);
     uint32_t (*eventBlockCount)(FalconEvent *event);
     FalconBlockPos (*eventBlockAt)(FalconEvent *event, uint32_t index);
+    /* EXPLOSION only: positions in unloaded chunks or holding air are skipped. PISTON_EXTEND and PISTON_RETRACT
+       show their blocks but do nothing here. */
     void (*eventSetBlocks)(FalconEvent *event, const FalconBlockPos *positions, uint32_t count);
     FalconGameMode (*eventGameMode)(FalconEvent *event);
     FalconGameMode (*eventPreviousGameMode)(FalconEvent *event);
@@ -936,6 +1039,8 @@ typedef struct FalconServerApi {
                                    int *cancelled);
     const char *(*eventName)(FalconEvent *event);
     const char *(*eventData)(FalconEvent *event);
+    /* does nothing where the data is only shown: BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY,
+       PLAYER_LOGIN_ATTEMPT, GAMERULE_CHANGE. AREA_EFFECT_CLOUD_APPLY reads back its "effects" only. */
     void (*eventSetData)(FalconEvent *event, const char *data);
 
     int (*eventState)(FalconEvent *event);
@@ -944,6 +1049,8 @@ typedef struct FalconServerApi {
     int32_t (*eventChunkX)(FalconEvent *event);
     int32_t (*eventChunkZ)(FalconEvent *event);
     FalconItem *(*eventResult)(FalconEvent *event);
+    /* Copies the item in. Does nothing on CRAFT_ITEM (the client already holds the output it predicted),
+       PLAYER_ENCHANTING_OPTIONS (the lapis) and the outcome events. */
     void (*eventSetResult)(FalconEvent *event, FalconItem *item);
 
     uint32_t (*serverWorldCount)(void);

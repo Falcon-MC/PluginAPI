@@ -18,6 +18,7 @@
 #include "falcon/Item.hpp"
 #include "falcon/Level.hpp"
 #include "falcon/Logger.hpp"
+#include "falcon/OutcomeEvents.hpp"
 #include "falcon/PacketEvents.hpp"
 #include "falcon/Permissions.hpp"
 #include "falcon/Player.hpp"
