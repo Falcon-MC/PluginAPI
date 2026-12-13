@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Fails when a function or an event of falcon_api.h is missing from the C++ wrapper, the Java API or falcon.wit.
-
-.NET is left out: the server deprecates it and it gets no new API.
-"""
+"""Fails when a function or an event of falcon_api.h is missing from the C++ wrapper, the Java API or falcon.wit."""
 
 import pathlib
 import re

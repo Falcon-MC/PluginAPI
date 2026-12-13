@@ -119,25 +119,6 @@ falcon::ImageMaps::update(level, grid.ids[0], 56, 56, 16, 16, red);
 | `ImageMaps::lastError()` | the reason of the last failure |
 | `Player::giveMap(mapId)` | `bool`; the map drops at the player's feet when the inventory is full |
 
-## C#
-
-```csharp
-byte[] png = File.ReadAllBytes(Path.Combine(DataFolder, "logo.png"));
-Level level = player.Entity.Level;
-
-ImageMapGrid grid = ImageMaps.CreateFromPng(level, png, columns: 4, fit: ImageFit.Contain);
-if (grid.IsEmpty)
-{
-    Logger.Warning("logo: " + ImageMaps.LastError);
-    return;
-}
-
-ImageMaps.Place(level, new BlockPos(10, 72, -4), WallFacing.South, grid, glowing: true);
-player.GiveMap(grid.Ids[0]);
-```
-
-`ImageMaps.Remove(level, mapId)` erases a map, as described above.
-
 ## Java
 
 ```java

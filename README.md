@@ -12,7 +12,7 @@
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 	<img src="https://img.shields.io/badge/api-v1.0.7-blue" alt="API">
-	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20C%23%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
+	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
 
@@ -23,15 +23,12 @@ the same stable C ABI, so the server exposes each feature once and all plugins g
 
 - **`native/`** - the C ABI (`falcon_api.h`) and header-only C++ classes built on top of it
 - **`internal/`** - support for internal plugins, which use the server's own C++ classes
-- **`dotnet/`** - deprecated, kept for existing C# plugins and given no new API: the `Falcon.PluginAPI` package:
-  interop generated from `falcon_api.h` at build time, C# classes covering the API up to the image maps, and the
-  loader the server runs through the .NET runtime
 - **`java/`** - the `falcon-plugin-api` Maven artifact for Java plugins: bindings generated from `falcon_api.h`
   at build time with the Foreign Function & Memory API, Java classes mirroring the C++ ones, and the loader the
   server runs in its embedded Java virtual machine
 - **`wasm/`** - the API for WebAssembly plugins: `falcon.wit`, which mirrors `falcon_api.h`, and a small C
   helper (`wasm/c/falcon_wasm.h`) over the bindings `wit-bindgen` generates from it
-- **`examples/`** - complete plugins. CI builds the native, Java and C# ones on every supported platform; the Wasm
+- **`examples/`** - complete plugins. CI builds the native and Java ones on every supported platform; the Wasm
   one builds with its own `build.sh` and the internal one against a server SDK
 - **`tools/check_bindings.py`** - run by CI: fails when a function or an event of `falcon_api.h` is missing from
   the C++ classes, the Java API or `falcon.wit`
@@ -111,13 +108,13 @@ other runtimes don't read it.
 
 ### Rules every language shares
 
-These come from the C ABI and hold in C++, Java, C# and Wasm alike; `falcon_api.h` states them in full.
+These come from the C ABI and hold in C++, Java and Wasm alike; `falcon_api.h` states them in full.
 
 - **One thread.** Plugin code runs on the server thread: events, commands, tasks, services. The work part of an
   async job runs on one worker thread shared by every plugin: it must not touch players, entities, levels, items
   or events, only its own data, then hand the result to the done callback, which runs on the server thread.
 - **Owned and borrowed items.** An item you create, copy or read from an inventory is yours: close it (`Item`
-  is closed by its destructor in C++, `close()` in Java and `Dispose()` in C#; Java also frees forgotten ones
+  is closed by its destructor in C++ and `close()` in Java; Java also frees forgotten ones
   some time after the garbage collector finds them). An item an event or a custom item handler gives you belongs
   to the server: use it during the handler only.
 - **Short-lived handles.** A player or an entity can leave between two ticks. Keep its runtime id and look it up
@@ -152,7 +149,7 @@ falcon::CustomEventResult result = services().fire("quests:completed", "{\"quest
 
 A service belongs to the plugin that provided it and disappears when that plugin is disabled. Call services and
 fire custom events from the main thread. Custom events are matched by name: subscribe with `services().on(name,
-...)`; `events().on<CustomEvent>` is refused at compile time in C++ and throws in Java and C#.
+...)`; `events().on<CustomEvent>` is refused at compile time in C++ and throws in Java.
 
 ### Effects, attributes, sounds and particles
 
@@ -373,70 +370,6 @@ events().on<falcon::PlayerTeleportEvent>([](falcon::PlayerTeleportEvent &event) 
 });
 ```
 
-### C# plugins
-
-The `dotnet` runtime is deprecated. Write new plugins for Wasm, native C++ or Java. The C# classes stop at the
-image maps (and events up to `PlayerFormResponseEvent`): later functions and events are not ported, though the
-generated interop in `Falcon.Interop.NativeApi.Table` reaches every function of the table.
-
-A C# plugin is a `net8.0` class library that references `Falcon.PluginAPI` and sets `EnableDynamicLoading`:
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <EnableDynamicLoading>true</EnableDynamicLoading>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Falcon.PluginAPI" Version="1.0.7" />
-  </ItemGroup>
-</Project>
-```
-
-```csharp
-using Falcon;
-
-namespace MyPlugin
-{
-    public sealed class Main : Plugin
-    {
-        public override bool OnEnable()
-        {
-            Events.On<PlayerJoinEvent>(joinEvent =>
-            {
-                joinEvent.Player.SendMessage("Welcome!");
-            });
-            return true;
-        }
-    }
-}
-```
-
-Copy the output of `dotnet publish` to `plugins/<name>/`. The manifest uses the `dotnet` runtime, `main` is the
-full class name and `assembly` defaults to `<name>.dll`:
-
-```json
-{
-  "name": "MyPlugin",
-  "version": "1.0.0",
-  "main": "MyPlugin.Main",
-  "runtime": "dotnet",
-  "assembly": "MyPlugin.dll"
-}
-```
-
-The server needs the .NET 8 runtime or newer. It looks for it in `DOTNET_ROOT`, then in the default install
-folders. All C# plugins share one runtime and one `Falcon.PluginAPI`, which the server loads from
-`plugins/.dotnet/` (`Falcon.PluginAPI.dll` and `Falcon.PluginAPI.runtimeconfig.json`), or from the folder of
-the first C# plugin when `plugins/.dotnet/` does not exist. Keep that copy at least as new as the one the
-plugins were built against. Each plugin gets its own `AssemblyLoadContext`, so plugins can ship different
-versions of the same library.
-
-A plugin can reference another plugin's assembly at compile time and call its classes directly, with the same
-types on both sides, as long as it lists that plugin in `depend` or `softdepend`: its assemblies and the
-libraries they loaded then come from that plugin instead of a second copy.
-
 ### Java plugins
 
 A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `provided` scope:
@@ -601,14 +534,6 @@ cmake --build build
 For a server built from source with `FALCON_EXPORT_SYMBOLS` (on by default), point `FALCON_BUILD_DIR` at its
 build directory instead, or build the plugins inside the server's build tree with
 `-DFALCON_BUILD_INTERNAL_PLUGINS=ON`.
-
-The C# package and its example need the .NET 8 SDK. The interop is generated from `falcon_api.h` on every
-build, and the package version follows the API version of that header:
-
-```
-dotnet build examples/dotnet/HelloPlugin/HelloPlugin.csproj -c Release
-dotnet pack dotnet/Falcon.PluginAPI/Falcon.PluginAPI.csproj -c Release -o nupkg
-```
 
 The Java artifact and its example need JDK 22 and Maven. The bindings are generated from `falcon_api.h` on every
 build, and the build fails when the artifact version does not match the API version of that header:
