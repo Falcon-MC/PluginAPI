@@ -328,6 +328,10 @@ interface players {
     player-set-allow-flight: func(player: player, allowed: bool);
     player-is-flying: func(player: player) -> bool;
     player-set-flying: func(player: player, flying: bool);
+    /// The flying speed, 0.05 by default; the Speed effect does not change it.
+    player-fly-speed: func(player: player) -> f32;
+    /// False when the speed is not a finite positive number.
+    player-set-fly-speed: func(player: player, speed: f32) -> bool;
     /// Hides or shows `target` for one viewer, also through later visibility updates.
     player-set-visible-to: func(target: player, viewer: player, visible: bool);
     /// Spawns `target` for one viewer now; normal visibility resumes on the next update.
@@ -956,6 +960,12 @@ interface content {
         on-break: option<u32>,
     }
 
+    record custom-block-with-components {
+        block: custom-block,
+        /// The block's behavior-pack components object as JSON.
+        components: string,
+    }
+
     record custom-entity {
         identifier: string,
         width: f32,
@@ -969,6 +979,7 @@ interface content {
     register-custom-item: func(descriptor: custom-item) -> bool;
     register-custom-item-with-components: func(descriptor: custom-item-with-components) -> bool;
     register-custom-block: func(descriptor: custom-block) -> bool;
+    register-custom-block-with-components: func(descriptor: custom-block-with-components) -> bool;
     register-custom-entity: func(descriptor: custom-entity) -> bool;
 }
 

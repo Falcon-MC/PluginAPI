@@ -457,6 +457,16 @@ public final class Player {
         return api().playerIsFlying(mHandle) != 0;
     }
 
+    /** The flying speed, 0.05 by default; the Speed effect does not change it. */
+    public float flySpeed() {
+        return api().playerFlySpeed(mHandle);
+    }
+
+    /** False when the speed is not a finite positive number. */
+    public boolean setFlySpeed(float speed) {
+        return api().playerSetFlySpeed(mHandle, speed) != 0;
+    }
+
     public void setFlying(boolean flying) {
         api().playerSetFlying(mHandle, flying ? 1 : 0);
     }

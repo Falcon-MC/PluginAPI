@@ -625,6 +625,15 @@ typedef struct FalconCustomBlockDescriptor {
     void *userData;
 } FalconCustomBlockDescriptor;
 
+typedef struct FalconCustomBlockDescriptorV2 {
+    FalconCustomBlockDescriptor block;
+    /* The block's behavior-pack components object as JSON, applied over the descriptor's fields, such as
+       minecraft:destructible_by_mining with item_specific_speeds. Copied during registration. */
+    const char *components;
+    uint32_t componentsSize;
+} FalconCustomBlockDescriptorV2;
+#define FALCON_CUSTOM_BLOCK_COMPONENTS_MAX_BYTES 65536u
+
 typedef struct FalconCustomEntityDescriptor {
     const char *identifier;
     float width;
@@ -1502,6 +1511,10 @@ typedef struct FalconServerApi {
     int32_t (*playerAddLevels)(FalconPlayer *player, int32_t levels);
     const char *(*playerChatStyle)(FalconPlayer *player, FalconChatStyle field);
     int (*playerSetChatStyle)(FalconPlayer *player, FalconChatStyle field, const char *value);
+    int (*registerCustomBlockWithComponents)(FalconPlugin *plugin, const FalconCustomBlockDescriptorV2 *descriptor);
+    /* the player's flying speed, 0.05 by default; the Speed effect does not change it */
+    float (*playerFlySpeed)(FalconPlayer *player);
+    int (*playerSetFlySpeed)(FalconPlayer *player, float speed);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

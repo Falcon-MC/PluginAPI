@@ -195,6 +195,24 @@ namespace falcon {
             detail::api().playerSetFlying(mHandle, flying ? 1 : 0);
         }
 
+        /** The flying speed, 0.05 by default; the Speed effect does not change it. 0 when the server lacks it. */
+        float flySpeed() const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, playerFlySpeed) + sizeof(api.playerFlySpeed)
+                || api.playerFlySpeed == nullptr)
+                return 0.0f;
+            return api.playerFlySpeed(mHandle);
+        }
+
+        /** False when the server lacks it or the speed is not a finite positive number. */
+        bool setFlySpeed(float speed) const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, playerSetFlySpeed) + sizeof(api.playerSetFlySpeed)
+                || api.playerSetFlySpeed == nullptr)
+                return false;
+            return api.playerSetFlySpeed(mHandle, speed) != 0;
+        }
+
         float scale() const {
             return detail::api().playerScale(mHandle);
         }

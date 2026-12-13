@@ -20,5 +20,7 @@ namespace falcon {
         std::string drop;
         std::function<bool(Player &, const BlockPos &, uint32_t)> onInteract;
         std::function<void(Player &, const BlockPos &)> onBreak;
+        // The block's behavior-pack components as JSON, applied over the fields above.
+        std::string components;
     };
 }

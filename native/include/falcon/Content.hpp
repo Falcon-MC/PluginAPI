@@ -49,6 +49,15 @@ namespace falcon {
         }
 
         bool block(CustomBlock definition) const {
+            const auto &api = detail::api();
+            const bool hasComponents = !definition.components.empty();
+            if (hasComponents
+                && (definition.components.size() > FALCON_CUSTOM_BLOCK_COMPONENTS_MAX_BYTES
+                    || api.size < offsetof(FalconServerApi, registerCustomBlockWithComponents)
+                                           + sizeof(api.registerCustomBlockWithComponents)
+                    || api.registerCustomBlockWithComponents == nullptr))
+                return false;
+
             auto *stored = detail::keep(std::make_unique<CustomBlock>(std::move(definition)));
 
             FalconCustomBlockDescriptor descriptor{};
@@ -64,7 +73,12 @@ namespace falcon {
             descriptor.onInteract = stored->onInteract ? &interactBlock : nullptr;
             descriptor.onBreak = stored->onBreak ? &breakBlock : nullptr;
             descriptor.userData = stored;
-            return detail::api().registerCustomBlock(detail::plugin(), &descriptor) != 0;
+            if (!hasComponents)
+                return api.registerCustomBlock(detail::plugin(), &descriptor) != 0;
+
+            const FalconCustomBlockDescriptorV2 extended{
+                    descriptor, stored->components.data(), static_cast<uint32_t>(stored->components.size())};
+            return api.registerCustomBlockWithComponents(detail::plugin(), &extended) != 0;
         }
 
         bool entity(CustomEntity definition) const {

@@ -10,6 +10,7 @@ public final class CustomBlock {
     private int mLightEmission = 0;
     private float mFriction = 0.6f;
     private String mDrop = "";
+    private String mComponents = "";
     private BlockInteractHandler mOnInteract;
     private BlockBreakHandler mOnBreak;
 
@@ -108,6 +109,16 @@ public final class CustomBlock {
 
     public CustomBlock onBreak(BlockBreakHandler onBreak) {
         mOnBreak = onBreak;
+        return this;
+    }
+
+    /** The block's behavior-pack components as JSON, applied over the other fields. */
+    public String components() {
+        return mComponents;
+    }
+
+    public CustomBlock components(String components) {
+        mComponents = components;
         return this;
     }
 }

@@ -83,7 +83,13 @@ public final class Content {
         BlockHandlers handlers = new BlockHandlers(mContext, definition.onInteract(), definition.onBreak());
         MemorySegment userData = Upcalls.register(handlers);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment descriptor = arena.allocate(FalconAbi.CustomBlockDescriptor.LAYOUT);
+            String components = definition.components();
+            boolean hasComponents = components != null && !components.isEmpty();
+            MemorySegment extended = hasComponents
+                    ? arena.allocate(FalconAbi.CustomBlockDescriptorV2.LAYOUT) : MemorySegment.NULL;
+            MemorySegment descriptor = hasComponents
+                    ? extended.asSlice(FalconAbi.CustomBlockDescriptorV2.BLOCK, FalconAbi.CustomBlockDescriptor.LAYOUT)
+                    : arena.allocate(FalconAbi.CustomBlockDescriptor.LAYOUT);
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomBlockDescriptor.IDENTIFIER,
                     Interop.text(arena, definition.identifier()));
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomBlockDescriptor.DISPLAY_NAME,
@@ -106,7 +112,17 @@ public final class Content {
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomBlockDescriptor.ON_BREAK,
                     handlers.onBreak() != null ? BREAK_BLOCK : MemorySegment.NULL);
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomBlockDescriptor.USER_DATA, userData);
-            return registered(Interop.api().registerCustomBlock(mContext.handle(), descriptor), userData);
+            if (!hasComponents) {
+                return registered(Interop.api().registerCustomBlock(mContext.handle(), descriptor), userData);
+            }
+            MemorySegment json = Interop.text(arena, components);
+            long size = json.byteSize() - 1;
+            if (size > FalconAbi.CUSTOM_BLOCK_COMPONENTS_MAX_BYTES) {
+                return registered(0, userData);
+            }
+            extended.set(ValueLayout.ADDRESS, FalconAbi.CustomBlockDescriptorV2.COMPONENTS, json);
+            extended.set(ValueLayout.JAVA_INT, FalconAbi.CustomBlockDescriptorV2.COMPONENTS_SIZE, (int) size);
+            return registered(Interop.api().registerCustomBlockWithComponents(mContext.handle(), extended), userData);
         }
     }
 
