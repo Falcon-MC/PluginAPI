@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 0
-#define FALCON_API_VERSION_PATCH 8
+#define FALCON_API_VERSION_PATCH 9
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
