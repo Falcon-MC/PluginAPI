@@ -53,6 +53,19 @@ public final class EntityDamageEvent extends Event {
         api().eventSetKnockback(mHandle, horizontal, vertical);
     }
 
+    /**
+     * For how many ticks this hit leaves its target immune, 10 by default; while immune only a hit stronger than the
+     * last one lands, for the difference.
+     */
+    public int immunityTicks() {
+        return api().eventImmunityTicks(mHandle);
+    }
+
+    /** 0 leaves no immunity: the next hit lands in full. */
+    public void setImmunityTicks(int ticks) {
+        api().eventSetImmunityTicks(mHandle, ticks);
+    }
+
     public String cause() {
         return eventCause();
     }

@@ -1515,6 +1515,15 @@ typedef struct FalconServerApi {
     /* the player's flying speed, 0.05 by default; the Speed effect does not change it */
     float (*playerFlySpeed)(FalconPlayer *player);
     int (*playerSetFlySpeed)(FalconPlayer *player, float speed);
+    /* ENTITY_DAMAGE: for how many ticks this hit leaves its target immune, 10 by default, 0 for not at all; -1 for
+       another event. While immune only a hit stronger than the last one lands, for the difference. A hit that does
+       not land leaves the ticks as they were. A negative number sets 0 */
+    int32_t (*eventImmunityTicks)(FalconEvent *event);
+    void (*eventSetImmunityTicks)(FalconEvent *event, int32_t ticks);
+    /* what is left of the immunity of an entity or a player, 0 for none. Setting 0 lets the next hit land in full;
+       ticks given to one that was not hit stop nothing: every hit is stronger than none */
+    int32_t (*entityImmunityTicks)(FalconEntity *entity);
+    void (*entitySetImmunityTicks)(FalconEntity *entity, int32_t ticks);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

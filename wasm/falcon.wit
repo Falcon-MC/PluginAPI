@@ -406,6 +406,10 @@ interface entities {
     entity-health: func(entity: entity) -> f32;
     entity-max-health: func(entity: entity) -> f32;
     entity-set-health: func(entity: entity, health: f32);
+    /// The ticks of immunity the last hit still leaves, to players too; 0 for none.
+    entity-immunity-ticks: func(entity: entity) -> s32;
+    /// 0 lets the next hit land in full; ticks given to an entity that was not hit stop nothing.
+    entity-set-immunity-ticks: func(entity: entity, ticks: s32);
     entity-is-alive: func(entity: entity) -> bool;
     entity-damage: func(entity: entity, amount: f32, cause: option<string>, attacker: option<entity>) -> bool;
     entity-kill: func(entity: entity);
@@ -743,6 +747,11 @@ interface event {
     event-set-keep-experience: func(keep: bool);
     event-knockback: func() -> option<knockback>;
     event-set-knockback: func(horizontal: f32, vertical: f32);
+    /// Entity-damage: for how many ticks this hit leaves its target immune, 10 by default; while immune only a hit
+    /// stronger than the last one lands, for the difference. -1 for another event.
+    event-immunity-ticks: func() -> s32;
+    /// 0 leaves no immunity: the next hit lands in full.
+    event-set-immunity-ticks: func(ticks: s32);
 
     event-type: func() -> event-kind;
     event-is-cancellable: func() -> bool;

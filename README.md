@@ -320,6 +320,27 @@ if (std::optional<falcon::Player> bot = falcon::Server::spawnSimulatedPlayer("St
     bot->removeSimulated();
 ```
 
+### Hit immunity
+
+A hit leaves its target immune for 10 ticks: meanwhile only a stronger hit lands, for the difference. The damage event
+says how long this hit leaves it, for players and mobs alike, and a plugin can change it; `Entity` reads and sets what is
+left of the last one. 0 is no immunity:
+
+```cpp
+events().on<falcon::EntityDamageEvent>([](falcon::EntityDamageEvent &event) {
+    event.setImmunityTicks(8);
+});
+
+player.entity().setImmunityTicks(0);
+```
+
+| Language | On the damage event | On an entity or a player |
+|---|---|---|
+| C | `eventImmunityTicks`, `eventSetImmunityTicks` | `entityImmunityTicks`, `entitySetImmunityTicks` |
+| C++, Java | `EntityDamageEvent.immunityTicks`, `setImmunityTicks` | `Entity.immunityTicks`, `setImmunityTicks` |
+| Wasm | `event-immunity-ticks`, `event-set-immunity-ticks` | `entity-immunity-ticks`, `entity-set-immunity-ticks` |
+| Internal | `mImmunityTicks` of `ActorDamageBeforeEvent` | `Actor::getNoDamageTicks`, `setNoDamageTicks` |
+
 ### Administration
 
 `falcon::Server` reaches the ban lists, the allow list, the server list entry, the tick rate and the other plugins:
