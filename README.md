@@ -320,6 +320,28 @@ if (std::optional<falcon::Player> bot = falcon::Server::spawnSimulatedPlayer("St
     bot->removeSimulated();
 ```
 
+### Blocks for one player
+
+A plugin can show a block to one player, such as a glass wall around the spawn during a fight. The world keeps its own
+block and nobody else sees the other one. The player's movement follows what it is shown: it is stopped by the glass
+instead of being pulled back. The real block returns with `resetBlock`, and by itself when the server sends it again: it
+changes, the player clicks or breaks it, or its chunk leaves the view:
+
+```cpp
+player.sendBlock({10, 64, 10}, "minecraft:glass");
+player.sendBlock({10, 65, 10}, "minecraft:oak_log", R"({"pillar_axis":"x"})");
+player.resetBlock({10, 64, 10});
+```
+
+| Language | Show | Put back |
+|---|---|---|
+| C | `playerSendBlock` | `playerResetBlock` |
+| C++, Java | `Player.sendBlock`, `sendBlockAtLayer` | `Player.resetBlock` |
+| Wasm | `player-send-block` | `player-reset-block` |
+| Internal | `BlockActionHandler::sendBlockTo` | `BlockActionHandler::resetBlockFor` |
+
+An `UpdateBlock` or `UpdateSubChunkBlocks` packet sent with `sendPacket` is followed the same way.
+
 ### Hit immunity
 
 A hit leaves its target immune for 10 ticks: meanwhile only a stronger hit lands, for the difference. The damage event

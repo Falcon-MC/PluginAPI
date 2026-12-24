@@ -298,6 +298,14 @@ interface players {
     /// their saved data keeps from one session to the next. Not the runtime id of entity-runtime-id.
     player-unique-id: func(player: player) -> s64;
     player-send-packet: func(player: player, packet-id: u32, data: list<u8>) -> bool;
+    /// Shows a block to this player alone, the world keeps its own: `layer` 0, or 1 for the water in it. The player's
+    /// movement collides with it, nobody else's does. It lasts until player-reset-block or until the server sends the
+    /// real block again: the block changes, the player clicks or breaks it, its chunk leaves the view. False for an
+    /// unknown block, a position outside the world or a chunk the player was not sent.
+    player-send-block: func(player: player, position: block-pos, layer: u32, name: string,
+                            states-json: option<string>) -> bool;
+    /// Shows the world's block again, both layers.
+    player-reset-block: func(player: player, position: block-pos) -> bool;
     player-play-sound: func(player: player, sound: string, position: vec3, volume: f32, pitch: f32);
     /// `none` stops every sound.
     player-stop-sound: func(player: player, sound: option<string>);

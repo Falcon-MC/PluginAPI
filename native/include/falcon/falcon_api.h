@@ -1524,6 +1524,16 @@ typedef struct FalconServerApi {
        ticks given to one that was not hit stop nothing: every hit is stronger than none */
     int32_t (*entityImmunityTicks)(FalconEntity *entity);
     void (*entitySetImmunityTicks)(FalconEntity *entity, int32_t ticks);
+    /* Main thread. Shows a block to this player alone, the world keeps its own: layer 0, or 1 for the water in it;
+       statesJson as for levelSetBlock. The player's movement collides with what it is shown, nobody else's does. It
+       lasts until playerResetBlock or until the server sends the real block again: the block changes, the player
+       clicks or breaks it, its chunk leaves the view. 0 for an unknown block, a position outside the world or a
+       chunk the player was not sent */
+    int (*playerSendBlock)(FalconPlayer *player, FalconBlockPos position, uint32_t layer, const char *name,
+                           const char *statesJson);
+    /* Main thread. Shows the world's block again, both layers; 0 outside the world or in a chunk the player was not
+       sent */
+    int (*playerResetBlock)(FalconPlayer *player, FalconBlockPos position);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
