@@ -8,6 +8,8 @@
 #include "falcon/Player.hpp"
 #include "falcon/Vec3.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <string>
@@ -75,6 +77,27 @@ namespace falcon {
 
         void setKnockback(float horizontal, float vertical) const {
             detail::api().eventSetKnockback(mHandle, horizontal, vertical);
+        }
+
+        /**
+         * For how many ticks this hit leaves its target immune, 10 by default; while immune only a hit stronger than
+         * the last one lands, for the difference. -1 when the server lacks it.
+         */
+        int32_t immunityTicks() const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, eventImmunityTicks) + sizeof(api.eventImmunityTicks)
+                || api.eventImmunityTicks == nullptr)
+                return -1;
+            return api.eventImmunityTicks(mHandle);
+        }
+
+        /** 0 leaves no immunity: the next hit lands in full. */
+        void setImmunityTicks(int32_t ticks) const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, eventSetImmunityTicks) + sizeof(api.eventSetImmunityTicks)
+                || api.eventSetImmunityTicks == nullptr)
+                return;
+            api.eventSetImmunityTicks(mHandle, ticks);
         }
     };
 

@@ -5,6 +5,7 @@
 #include "falcon/Item.hpp"
 #include "falcon/Vec3.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -92,6 +93,24 @@ namespace falcon {
 
         void setHealth(float health) const {
             detail::api().entitySetHealth(mHandle, health);
+        }
+
+        /** The ticks of immunity the last hit still leaves, to players too; 0 for none or a server that lacks it. */
+        int32_t immunityTicks() const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, entityImmunityTicks) + sizeof(api.entityImmunityTicks)
+                || api.entityImmunityTicks == nullptr)
+                return 0;
+            return api.entityImmunityTicks(mHandle);
+        }
+
+        /** 0 lets the next hit land in full; ticks given to an entity that was not hit stop nothing. */
+        void setImmunityTicks(int32_t ticks) const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, entitySetImmunityTicks) + sizeof(api.entitySetImmunityTicks)
+                || api.entitySetImmunityTicks == nullptr)
+                return;
+            api.entitySetImmunityTicks(mHandle, ticks);
         }
 
         /** Sets the base maximum health; the current health is lowered to it when above. */

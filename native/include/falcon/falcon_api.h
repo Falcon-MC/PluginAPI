@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 0
-#define FALCON_API_VERSION_PATCH 8
+#define FALCON_API_VERSION_PATCH 9
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1515,6 +1515,25 @@ typedef struct FalconServerApi {
     /* the player's flying speed, 0.05 by default; the Speed effect does not change it */
     float (*playerFlySpeed)(FalconPlayer *player);
     int (*playerSetFlySpeed)(FalconPlayer *player, float speed);
+    /* ENTITY_DAMAGE: for how many ticks this hit leaves its target immune, 10 by default, 0 for not at all; -1 for
+       another event. While immune only a hit stronger than the last one lands, for the difference. A hit that does
+       not land leaves the ticks as they were. A negative number sets 0 */
+    int32_t (*eventImmunityTicks)(FalconEvent *event);
+    void (*eventSetImmunityTicks)(FalconEvent *event, int32_t ticks);
+    /* what is left of the immunity of an entity or a player, 0 for none. Setting 0 lets the next hit land in full;
+       ticks given to one that was not hit stop nothing: every hit is stronger than none */
+    int32_t (*entityImmunityTicks)(FalconEntity *entity);
+    void (*entitySetImmunityTicks)(FalconEntity *entity, int32_t ticks);
+    /* Main thread. Shows a block to this player alone, the world keeps its own: layer 0, or 1 for the water in it;
+       statesJson as for levelSetBlock. The player's movement collides with what it is shown, nobody else's does. It
+       lasts until playerResetBlock or until the server sends the real block again: the block changes, the player
+       clicks or breaks it, its chunk leaves the view. 0 for an unknown block, a position outside the world or a
+       chunk the player was not sent */
+    int (*playerSendBlock)(FalconPlayer *player, FalconBlockPos position, uint32_t layer, const char *name,
+                           const char *statesJson);
+    /* Main thread. Shows the world's block again, both layers; 0 outside the world or in a chunk the player was not
+       sent */
+    int (*playerResetBlock)(FalconPlayer *player, FalconBlockPos position);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

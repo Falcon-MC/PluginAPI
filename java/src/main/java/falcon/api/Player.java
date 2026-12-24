@@ -381,6 +381,36 @@ public final class Player {
         }
     }
 
+    /** Shows a block in its default state to this player alone, see {@link #sendBlock(BlockPos, String, String)}. */
+    public boolean sendBlock(BlockPos position, String name) {
+        return sendBlock(position, name, "");
+    }
+
+    /**
+     * Shows a block to this player alone, the world keeps its own. The player's movement collides with it, nobody
+     * else's does. It lasts until {@link #resetBlock} or until the server sends the real block again: the block
+     * changes, the player clicks or breaks it, its chunk leaves the view. False for an unknown block, a position
+     * outside the world or a chunk the player was not sent.
+     */
+    public boolean sendBlock(BlockPos position, String name, String statesJson) {
+        return sendBlockAtLayer(position, 0, name, statesJson);
+    }
+
+    /** Layer 0 is the block, 1 the water in it. */
+    public boolean sendBlockAtLayer(BlockPos position, int layer, String name, String statesJson) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSendBlock(mHandle, Interop.blockPos(arena, position), layer,
+                    Interop.text(arena, name), Interop.nullableText(arena, statesJson)) != 0;
+        }
+    }
+
+    /** Shows the world's block again, both layers. */
+    public boolean resetBlock(BlockPos position) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerResetBlock(mHandle, Interop.blockPos(arena, position)) != 0;
+        }
+    }
+
     /**
      * Opens a plugin-owned container. Returns 0 if the player already has a window open or the size is invalid.
      * The client needs a corresponding block or entity to display the container.

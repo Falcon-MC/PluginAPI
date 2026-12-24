@@ -107,6 +107,16 @@ public final class Entity {
         api().entitySetHealth(mHandle, health);
     }
 
+    /** The ticks of immunity the last hit still leaves, to players too; 0 for none. */
+    public int immunityTicks() {
+        return api().entityImmunityTicks(mHandle);
+    }
+
+    /** 0 lets the next hit land in full; ticks given to an entity that was not hit stop nothing. */
+    public void setImmunityTicks(int ticks) {
+        api().entitySetImmunityTicks(mHandle, ticks);
+    }
+
     public boolean isAlive() {
         return api().entityIsAlive(mHandle) != 0;
     }

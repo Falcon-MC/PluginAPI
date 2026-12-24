@@ -1,6 +1,6 @@
 /// The Falcon plugin API for WebAssembly plugins.
 ///
-/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.0.8) and calls it,
+/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.0.9) and calls it,
 /// so a Wasm plugin reaches exactly what a native plugin reaches. The only C entry without a counterpart is
 /// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread. CI checks
 /// that every other entry of the table has a function here.
@@ -12,7 +12,7 @@
 /// a stale id is simply not found. Levels and items are host-side handles that are checked on every call.
 /// Events and command senders have no handle: `event` and the sender functions of `commands` act on the
 /// event or command being handled and return default values outside a handler.
-package falcon:plugin@1.0.8;
+package falcon:plugin@1.0.9;
 
 interface types {
     /// The runtime id of a player. A player is also an entity, so the same id works with `entities`.
@@ -298,6 +298,14 @@ interface players {
     /// their saved data keeps from one session to the next. Not the runtime id of entity-runtime-id.
     player-unique-id: func(player: player) -> s64;
     player-send-packet: func(player: player, packet-id: u32, data: list<u8>) -> bool;
+    /// Shows a block to this player alone, the world keeps its own: `layer` 0, or 1 for the water in it. The player's
+    /// movement collides with it, nobody else's does. It lasts until player-reset-block or until the server sends the
+    /// real block again: the block changes, the player clicks or breaks it, its chunk leaves the view. False for an
+    /// unknown block, a position outside the world or a chunk the player was not sent.
+    player-send-block: func(player: player, position: block-pos, layer: u32, name: string,
+                            states-json: option<string>) -> bool;
+    /// Shows the world's block again, both layers.
+    player-reset-block: func(player: player, position: block-pos) -> bool;
     player-play-sound: func(player: player, sound: string, position: vec3, volume: f32, pitch: f32);
     /// `none` stops every sound.
     player-stop-sound: func(player: player, sound: option<string>);
@@ -406,6 +414,10 @@ interface entities {
     entity-health: func(entity: entity) -> f32;
     entity-max-health: func(entity: entity) -> f32;
     entity-set-health: func(entity: entity, health: f32);
+    /// The ticks of immunity the last hit still leaves, to players too; 0 for none.
+    entity-immunity-ticks: func(entity: entity) -> s32;
+    /// 0 lets the next hit land in full; ticks given to an entity that was not hit stop nothing.
+    entity-set-immunity-ticks: func(entity: entity, ticks: s32);
     entity-is-alive: func(entity: entity) -> bool;
     entity-damage: func(entity: entity, amount: f32, cause: option<string>, attacker: option<entity>) -> bool;
     entity-kill: func(entity: entity);
@@ -743,6 +755,11 @@ interface event {
     event-set-keep-experience: func(keep: bool);
     event-knockback: func() -> option<knockback>;
     event-set-knockback: func(horizontal: f32, vertical: f32);
+    /// Entity-damage: for how many ticks this hit leaves its target immune, 10 by default; while immune only a hit
+    /// stronger than the last one lands, for the difference. -1 for another event.
+    event-immunity-ticks: func() -> s32;
+    /// 0 leaves no immunity: the next hit lands in full.
+    event-set-immunity-ticks: func(ticks: s32);
 
     event-type: func() -> event-kind;
     event-is-cancellable: func() -> bool;

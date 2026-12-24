@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.0.8-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.0.9-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -97,7 +97,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.0.8",
+  "api-version": "1.0.9",
   "main": "MyPlugin"
 }
 ```
@@ -320,6 +320,49 @@ if (std::optional<falcon::Player> bot = falcon::Server::spawnSimulatedPlayer("St
     bot->removeSimulated();
 ```
 
+### Blocks for one player
+
+A plugin can show a block to one player, such as a glass wall around the spawn during a fight. The world keeps its own
+block and nobody else sees the other one. The player's movement follows what it is shown: it is stopped by the glass
+instead of being pulled back. The real block returns with `resetBlock`, and by itself when the server sends it again: it
+changes, the player clicks or breaks it, or its chunk leaves the view:
+
+```cpp
+player.sendBlock({10, 64, 10}, "minecraft:glass");
+player.sendBlock({10, 65, 10}, "minecraft:oak_log", R"({"pillar_axis":"x"})");
+player.resetBlock({10, 64, 10});
+```
+
+| Language | Show | Put back |
+|---|---|---|
+| C | `playerSendBlock` | `playerResetBlock` |
+| C++, Java | `Player.sendBlock`, `sendBlockAtLayer` | `Player.resetBlock` |
+| Wasm | `player-send-block` | `player-reset-block` |
+| Internal | `BlockActionHandler::sendBlockTo` | `BlockActionHandler::resetBlockFor` |
+
+An `UpdateBlock` or `UpdateSubChunkBlocks` packet sent with `sendPacket` is followed the same way.
+
+### Hit immunity
+
+A hit leaves its target immune for 10 ticks: meanwhile only a stronger hit lands, for the difference. The damage event
+says how long this hit leaves it, for players and mobs alike, and a plugin can change it; `Entity` reads and sets what is
+left of the last one. 0 is no immunity:
+
+```cpp
+events().on<falcon::EntityDamageEvent>([](falcon::EntityDamageEvent &event) {
+    event.setImmunityTicks(8);
+});
+
+player.entity().setImmunityTicks(0);
+```
+
+| Language | On the damage event | On an entity or a player |
+|---|---|---|
+| C | `eventImmunityTicks`, `eventSetImmunityTicks` | `entityImmunityTicks`, `entitySetImmunityTicks` |
+| C++, Java | `EntityDamageEvent.immunityTicks`, `setImmunityTicks` | `Entity.immunityTicks`, `setImmunityTicks` |
+| Wasm | `event-immunity-ticks`, `event-set-immunity-ticks` | `entity-immunity-ticks`, `entity-set-immunity-ticks` |
+| Internal | `mImmunityTicks` of `ActorDamageBeforeEvent` | `Actor::getNoDamageTicks`, `setNoDamageTicks` |
+
 ### Administration
 
 `falcon::Server` reaches the ban lists, the allow list, the server list entry, the tick rate and the other plugins:
@@ -378,7 +421,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.0.8</version>
+    <version>1.0.9</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -407,7 +450,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.0.8",
+  "api-version": "1.0.9",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -442,7 +485,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.0.8`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.0.9`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

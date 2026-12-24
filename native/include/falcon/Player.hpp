@@ -520,6 +520,35 @@ namespace falcon {
             return sendPacket(packetId, reinterpret_cast<const uint8_t *>(data.data()), data.size());
         }
 
+        /**
+         * Shows a block to this player alone, the world keeps its own. The player's movement collides with it, nobody
+         * else's does. It lasts until resetBlock or until the server sends the real block again: the block changes,
+         * the player clicks or breaks it, its chunk leaves the view. False for an unknown block, a position outside
+         * the world, a chunk the player was not sent or a server that lacks it.
+         */
+        bool sendBlock(const BlockPos &position, const std::string &name, const std::string &statesJson = "") const {
+            return sendBlockAtLayer(position, 0, name, statesJson);
+        }
+
+        /** Layer 0 is the block, 1 the water in it. */
+        bool sendBlockAtLayer(const BlockPos &position, uint32_t layer, const std::string &name,
+                              const std::string &statesJson = "") const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, playerSendBlock) + sizeof(api.playerSendBlock)
+                || api.playerSendBlock == nullptr)
+                return false;
+            return api.playerSendBlock(mHandle, position.raw(), layer, name.c_str(), detail::nullable(statesJson)) != 0;
+        }
+
+        /** Shows the world's block again, both layers. */
+        bool resetBlock(const BlockPos &position) const {
+            const auto &api = detail::api();
+            if (api.size < offsetof(FalconServerApi, playerResetBlock) + sizeof(api.playerResetBlock)
+                || api.playerResetBlock == nullptr)
+                return false;
+            return api.playerResetBlock(mHandle, position.raw()) != 0;
+        }
+
         /** Times in ticks; an empty title clears it, an empty subtitle sends none. */
         bool sendTitle(const std::string &title, const std::string &subtitle, int32_t fadeIn, int32_t stay,
                        int32_t fadeOut) const {
