@@ -117,6 +117,14 @@ public final class Server {
         }
     }
 
+    /** To everybody, each in their language. */
+    public boolean broadcastTranslated(Translatable message) {
+        try (Arena arena = Arena.ofConfined()) {
+            List<Translatable> parts = message.parts();
+            return api().broadcastTranslated(Interop.messageParts(arena, parts), parts.size()) != 0;
+        }
+    }
+
     public Optional<Level> level(Dimension dimension) {
         MemorySegment level = api().serverLevel(dimension.value());
         if (Interop.isNull(level)) {

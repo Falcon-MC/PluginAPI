@@ -1,6 +1,7 @@
 #pragma once
 
 #include "falcon/Player.hpp"
+#include "falcon/Translatable.hpp"
 
 #include <functional>
 #include <memory>
@@ -41,6 +42,13 @@ namespace falcon {
 
         void reply(const std::string &message) const {
             detail::api().senderSendMessage(mSender, message.c_str());
+        }
+
+        /** In the sender's language. */
+        bool replyTranslated(const Translatable &message) const {
+            const std::vector<FalconMessagePart> parts = message.parts();
+            return detail::offers(&FalconServerApi::senderSendTranslated)
+                   && detail::api().senderSendTranslated(mSender, parts.data(), (uint32_t) parts.size()) != 0;
         }
 
     private:

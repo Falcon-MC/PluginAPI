@@ -363,6 +363,65 @@ player.entity().setImmunityTicks(0);
 | Wasm | `event-immunity-ticks`, `event-set-immunity-ticks` | `entity-immunity-ticks`, `entity-set-immunity-ticks` |
 | Internal | `mImmunityTicks` of `ActorDamageBeforeEvent` | `Actor::getNoDamageTicks`, `setNoDamageTicks` |
 
+### Messages in each player's language
+
+A plugin gives the server its texts once per language, then sends a key and parameters: each player reads the message in
+their own language. A parameter is a text or another message. The texts are the content of a `.lang` file; a language
+without the text falls back to its main variant, then to `en_US`. The server's `languages` folder goes before a plugin's
+texts, so an administrator can reword them:
+
+```cpp
+translations().add("en_US", "factions.joined=%1$s joined %2$s\nfactions.created=Faction %1$s created\n");
+translations().add("fr_FR", "factions.joined=%1$s a rejoint %2$s\nfactions.created=Faction %1$s créée\n");
+
+using falcon::Translatable;
+falcon::Server::broadcastTranslated(Translatable::server("factions.joined", {player.name(), "Reds"}));
+player.sendTranslated(Translatable::vanilla("commands.give.successRecipient",
+                                            {Translatable::vanilla("item.apple.name"), "3"}));
+std::string title = Translatable::server("factions.created", {"Reds"}).translate(player.language());
+```
+
+`server` keys are translated by the server, `vanilla` keys by the client. In C and Wasm a message is a flat list of parts,
+the key first and then its parameters (`FalconMessagePart`, `message-part`).
+
+| Language | Texts | Send | As text |
+|---|---|---|---|
+| C | `registerTranslations` | `playerSendTranslated`, `senderSendTranslated`, `broadcastTranslated` | `translate` |
+| C++, Java | `translations().add` | `Player.sendTranslated`, `CommandContext.replyTranslated`, `Server.broadcastTranslated` | `Translatable.translate` |
+| Wasm | `register-translations` | `player-send-translated`, `sender-send-translated`, `broadcast-translated` | `translate` |
+| Internal | `Localization::openSource`, `registerSource` | `ServerPlayer::sendTranslatable`, `CommandOrigin::sendTranslatable`, `ServerNetworkHandler::broadcastTranslated` | `Localization::resolveTranslatable` |
+
+### Channels
+
+A channel is a named audience: a faction, a team, the staff. A message sent to it reaches the players that hold its
+permission and the ones the plugin adds. The server keeps the list of players of each channel, so sending only walks that
+list. A player can also chat in a channel, away from the public chat:
+
+```cpp
+permissions().add("factions.12.chat", falcon::PermissionDefault::False);
+channels().add("factions:12", "factions.12.chat", "[Reds] ");
+
+player.setPermission("factions.12.chat", true);
+channels().send("factions:12", "The base is under attack!");
+channels().sendTranslated("factions:12", Translatable::server("factions.joined", {player.name(), "Reds"}));
+
+commands().add("f", "Faction chat", "/f chat", [](falcon::CommandContext &context) {
+    std::optional<falcon::Player> sender = context.player();
+    return sender && sender->setChatChannel(sender->chatChannel().empty() ? "factions:12" : "");
+}, falcon::CommandPermission::Any);
+```
+
+A player who loses the permission while chatting there never talks to everybody by mistake: the next message is not sent,
+they are told, and their chat is public again. `PlayerChatEvent` comes for channels too, and its `channel` names the one:
+a plugin that copies the chat elsewhere, to Discord for example, has to look at it.
+
+| Language | Channel | Players | Send | Chat in it |
+|---|---|---|---|---|
+| C | `registerChannel`, `unregisterChannel`, `channelCount`, `channelName` | `channelAddPlayer`, `channelRemovePlayer`, `channelHasPlayer` | `channelSendMessage`, `channelSendTranslated` | `playerSetChatChannel`, `playerChatChannel`, `eventChatChannel` |
+| C++, Java | `channels().add`, `remove`, `names` | `addPlayer`, `removePlayer`, `hasPlayer` | `send`, `sendTranslated` | `Player.setChatChannel`, `chatChannel`, `PlayerChatEvent.channel` |
+| Wasm | `register-channel`, `unregister-channel`, `channel-count`, `channel-name` | `channel-add-player`, `channel-remove-player`, `channel-has-player` | `channel-send-message`, `channel-send-translated` | `player-set-chat-channel`, `player-chat-channel`, `event-chat-channel` |
+| Internal | `ServerNetworkHandler::getChannels`: `add`, `remove`, `names` | `addPlayer`, `removePlayer`, `reaches`, `audience` | `send` | `setChat`, `chatOf`, `mChannel` of `PlayerChatBeforeEvent` |
+
 ### Administration
 
 `falcon::Server` reaches the ban lists, the allow list, the server list entry, the tick rate and the other plugins:

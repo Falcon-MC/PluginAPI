@@ -772,6 +772,10 @@ interface event {
     event-set-message: func(message: string);
     /// Player-join and player-quit: true while the message is the game's own, which each client translates.
     event-message-is-default: func() -> bool;
+    /// Player-chat and player-chat-after: the channel the message is said in, `none` for the public chat. Player-chat
+    /// comes for channels too: a plugin that copies the chat elsewhere has to look, or it gives away what was said to a
+    /// few.
+    event-chat-channel: func() -> option<string>;
     event-entity: func() -> option<entity>;
     event-attacker: func() -> option<entity>;
     event-block-position: func() -> block-pos;
@@ -858,6 +862,7 @@ interface event {
 /// Command registration, and the sender of the command being handled by `on-command`.
 interface commands {
     use types.{player, command-permission};
+    use messages.{message-part};
 
     record command-descriptor {
         name: string,
@@ -886,6 +891,8 @@ interface commands {
     sender-name: func() -> string;
     sender-player: func() -> option<player>;
     sender-send-message: func(message: string);
+    /// In the sender's language; false for an invalid message.
+    sender-send-translated: func(message: list<message-part>) -> bool;
     sender-has-permission: func(node: string) -> bool;
 }
 
@@ -894,6 +901,63 @@ interface scheduler {
     schedule-task: func(token: u64, delay-ticks: u64, period-ticks: u64) -> u64;
     /// Only cancels tasks of this plugin.
     cancel-task: func(task: u64);
+}
+
+/// Messages in each player's language, and channels: named audiences such as a faction or the staff.
+interface messages {
+    use types.{player};
+
+    /// A text shown as it is, a key the server translates (of a plugin, a pack or the server's languages folder) or a
+    /// key of the game, which the client translates.
+    enum message-part-kind {
+        text,
+        key,
+        client-key,
+    }
+
+    /// A message is a list of parts: a key first, then its `parameter-count` parameters in order, each followed by its
+    /// own. A text has no parameters and is never the first part. At most 256 parts, nested 8 deep. A key of the game
+    /// inside another one reaches the client without its parameters.
+    record message-part {
+        kind: message-part-kind,
+        parameter-count: u32,
+        text: string,
+    }
+
+    /// The texts of this plugin in one language, as the content of a .lang file: `key=text` lines, `%s` or `%1$s` for
+    /// the parameters. The same language again replaces them, an empty content takes them back. A language without the
+    /// text falls back to its main variant, then to en_US.
+    register-translations: func(locale: string, content: string) -> bool;
+    /// The message as text in one language, for a form, a title or an item; `none` for an invalid message.
+    translate: func(locale: string, message: list<message-part>) -> option<string>;
+    /// In the player's language; false for an invalid message.
+    player-send-translated: func(player: player, message: list<message-part>) -> bool;
+    /// To everybody, each in their language.
+    broadcast-translated: func(message: list<message-part>) -> bool;
+
+    /// A channel reaches the players that hold its permission and those added with channel-add-player. Without a
+    /// permission only the latter; one nobody registered belongs to the operators. The prefix goes before the names in
+    /// its chat. False for an empty name or one already taken.
+    register-channel: func(name: string, permission: option<string>, prefix: option<string>) -> bool;
+    /// Only a channel of this plugin; the ones left go when it is disabled.
+    unregister-channel: func(name: string) -> bool;
+    channel-count: func() -> u32;
+    channel-name: func(index: u32) -> option<string>;
+    /// Until the player leaves the server; false for an unknown channel.
+    channel-add-player: func(channel: string, player: player) -> bool;
+    /// Takes channel-add-player back: the permission still opens the channel.
+    channel-remove-player: func(channel: string, player: player) -> bool;
+    channel-has-player: func(channel: string, player: player) -> bool;
+    /// How many players it reached, -1 for an unknown channel.
+    channel-send-message: func(channel: string, message: string) -> s32;
+    /// -1 for an invalid message too.
+    channel-send-translated: func(channel: string, message: list<message-part>) -> s32;
+    /// What the player types goes to that channel from now on, `none` for the public chat again. False for a channel
+    /// that does not reach the player. Once it is closed to them, their next message is not sent: they are told, and
+    /// their chat is public again.
+    player-set-chat-channel: func(player: player, channel: option<string>) -> bool;
+    /// `none` for the public chat.
+    player-chat-channel: func(player: player) -> option<string>;
 }
 
 interface permissions {
@@ -1030,6 +1094,7 @@ world falcon-plugin {
     import scoreboard;
     import events;
     import event;
+    import messages;
     import commands;
     import scheduler;
     import permissions;

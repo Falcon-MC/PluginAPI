@@ -133,6 +133,10 @@ public abstract class Event {
         return Interop.string(api().eventMessage(mHandle));
     }
 
+    String eventChatChannel() {
+        return Interop.string(api().eventChatChannel(mHandle));
+    }
+
     void eventSetMessage(String message) {
         try (Arena arena = Arena.ofConfined()) {
             api().eventSetMessage(mHandle, Interop.text(arena, message));

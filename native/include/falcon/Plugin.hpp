@@ -1,5 +1,6 @@
 #pragma once
 
+#include "falcon/Channels.hpp"
 #include "falcon/Commands.hpp"
 #include "falcon/Config.hpp"
 #include "falcon/Content.hpp"
@@ -9,6 +10,7 @@
 #include "falcon/ResourcePacks.hpp"
 #include "falcon/Scheduler.hpp"
 #include "falcon/Services.hpp"
+#include "falcon/Translatable.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -66,6 +68,14 @@ namespace falcon {
             return mServices;
         }
 
+        const Translations &translations() const {
+            return mTranslations;
+        }
+
+        const Channels &channels() const {
+            return mChannels;
+        }
+
         Config &config() {
             if (!mConfigLoaded) {
                 mConfig = Config(dataFolder() + "/config.yml");
@@ -105,6 +115,8 @@ namespace falcon {
         Permissions mPermissions;
         Content mContent;
         Services mServices;
+        Translations mTranslations;
+        Channels mChannels;
     };
 
     namespace detail {

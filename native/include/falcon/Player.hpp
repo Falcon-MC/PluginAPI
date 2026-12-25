@@ -4,6 +4,7 @@
 #include "falcon/BlockPos.hpp"
 #include "falcon/Item.hpp"
 #include "falcon/PlayerInventory.hpp"
+#include "falcon/Translatable.hpp"
 #include "falcon/Vec3.hpp"
 
 #include <cstddef>
@@ -152,6 +153,30 @@ namespace falcon {
 
         void sendMessage(const std::string &message) const {
             detail::api().playerSendMessage(mHandle, message.c_str());
+        }
+
+        /** In the player's language. */
+        bool sendTranslated(const Translatable &message) const {
+            const std::vector<FalconMessagePart> parts = message.parts();
+            return detail::offers(&FalconServerApi::playerSendTranslated)
+                   && detail::api().playerSendTranslated(mHandle, parts.data(), (uint32_t) parts.size()) != 0;
+        }
+
+        /**
+         * What the player types goes to that channel from now on, an empty name for the public chat again. False for a
+         * channel that does not reach the player. Once it is closed to them, their next message is not sent: they are
+         * told, and their chat is public again.
+         */
+        bool setChatChannel(const std::string &channel) const {
+            return detail::offers(&FalconServerApi::playerSetChatChannel)
+                   && detail::api().playerSetChatChannel(mHandle, channel.c_str()) != 0;
+        }
+
+        /** Empty for the public chat. */
+        std::string chatChannel() const {
+            if (!detail::offers(&FalconServerApi::playerChatChannel))
+                return std::string();
+            return detail::text(detail::api().playerChatChannel(mHandle));
         }
 
         void kick(const std::string &reason) const {

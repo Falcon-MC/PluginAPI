@@ -78,9 +78,16 @@ namespace falcon {
             return detail::text(detail::api().eventMessage(mHandle));
         }
 
-        /** True for a private message (/tell). */
+        /** True for a private message (/tell) or one said in a channel. */
         bool isPrivate() const {
             return detail::api().eventState(mHandle) != 0;
+        }
+
+        /** The channel it was said in, empty for the public chat and private messages. */
+        std::string channel() const {
+            return detail::offers(&FalconServerApi::eventChatChannel)
+                           ? detail::text(detail::api().eventChatChannel(mHandle))
+                           : std::string();
         }
     };
 

@@ -23,6 +23,14 @@ namespace falcon::detail {
         return gPlugin;
     }
 
+    // whether the server has that entry of the table: an older one gives a shorter table
+    template<typename Entry>
+    bool offers(Entry FalconServerApi::*entry) {
+        const auto *end = reinterpret_cast<const char *>(&(gApi->*entry) + 1);
+        return static_cast<uint32_t>(end - reinterpret_cast<const char *>(gApi)) <= gApi->size
+               && gApi->*entry != nullptr;
+    }
+
     inline std::string text(const char *value) {
         if (value == nullptr)
             return std::string();

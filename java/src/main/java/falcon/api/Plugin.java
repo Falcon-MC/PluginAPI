@@ -25,6 +25,8 @@ public abstract class Plugin {
     private final Content mContent;
     private final Services mServices;
     private final PersistentData mData;
+    private final Translations mTranslations;
+    private final Channels mChannels;
     private Config mConfig;
 
     protected Plugin() {
@@ -38,6 +40,8 @@ public abstract class Plugin {
         mContent = new Content(mContext);
         mServices = new Services(mContext);
         mData = new PersistentData(mContext);
+        mTranslations = new Translations(mContext);
+        mChannels = new Channels(mContext);
     }
 
     public void onLoad() {
@@ -92,6 +96,14 @@ public abstract class Plugin {
 
     public final PersistentData data() {
         return mData;
+    }
+
+    public final Translations translations() {
+        return mTranslations;
+    }
+
+    public final Channels channels() {
+        return mChannels;
     }
 
     public final Config config() {
