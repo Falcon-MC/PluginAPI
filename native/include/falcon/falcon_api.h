@@ -559,6 +559,23 @@ typedef struct FalconCommandDescriptor {
     void *userData;
 } FalconCommandDescriptor;
 
+/* what a part of a message is: a text shown as it is, a key the server translates or a key of the game, which the
+   client translates */
+typedef uint32_t FalconMessagePartKind;
+#define FALCON_MESSAGE_PART_TEXT 0u
+#define FALCON_MESSAGE_PART_KEY 1u
+#define FALCON_MESSAGE_PART_CLIENT_KEY 2u
+
+/* A message each player reads in their own language, as an array of parts: a key first, then its parameterCount
+   parameters in order, each followed by its own. "%1$s joined %2$s" with a name and a message without parameters is
+   3 parts: the key (2 parameters), the text, the key (0). A text has no parameters and is never the first part. At
+   most 256 parts, nested 8 deep. A key of the game inside another one reaches the client without its parameters */
+typedef struct FalconMessagePart {
+    FalconMessagePartKind kind;
+    uint32_t parameterCount;
+    const char *text;
+} FalconMessagePart;
+
 /* one parameter of a command overload; an enum parameter lists its values, which the client completes */
 typedef struct FalconCommandParameter {
     const char *name;
@@ -1534,6 +1551,46 @@ typedef struct FalconServerApi {
     /* Main thread. Shows the world's block again, both layers; 0 outside the world or in a chunk the player was not
        sent */
     int (*playerResetBlock)(FalconPlayer *player, FalconBlockPos position);
+
+    /* the texts of this plugin in one language, as the content of a .lang file ("key=text" lines, %s or %1$s for the
+       parameters). The same language again replaces them, an empty content takes them back. A language without the
+       text falls back to its main variant, then to en_US. The texts of a pack and of the server's languages folder go
+       first, so a server can reword a plugin */
+    int (*registerTranslations)(FalconPlugin *plugin, const char *locale, const char *content);
+    /* a message as text in one language (playerLanguage gives a player's), for a form, a title or an item; NULL for an
+       invalid message */
+    const char *(*translate)(const char *locale, const FalconMessagePart *parts, uint32_t count);
+    /* 0 for an invalid message */
+    int (*playerSendTranslated)(FalconPlayer *player, const FalconMessagePart *parts, uint32_t count);
+    int (*senderSendTranslated)(FalconCommandSender *sender, const FalconMessagePart *parts, uint32_t count);
+    int (*broadcastTranslated)(const FalconMessagePart *parts, uint32_t count);
+
+    /* A channel is a named audience, such as a faction or the staff: a message sent to it reaches the players that hold
+       its permission and those added with channelAddPlayer. A NULL or empty permission leaves only the latter; one
+       nobody registered belongs to the operators. prefix, which may be NULL, goes before the names in its chat. 0 for an
+       empty name or one already taken. The channel goes when the plugin is disabled */
+    int (*registerChannel)(FalconPlugin *plugin, const char *name, const char *permission, const char *prefix);
+    /* only a channel of this plugin */
+    int (*unregisterChannel)(FalconPlugin *plugin, const char *name);
+    uint32_t (*channelCount)(void);
+    const char *(*channelName)(uint32_t index);
+    /* until the player leaves the server; 0 for an unknown channel */
+    int (*channelAddPlayer)(const char *channel, FalconPlayer *player);
+    /* takes channelAddPlayer back, 0 when there was nothing to take: the permission still opens the channel */
+    int (*channelRemovePlayer)(const char *channel, FalconPlayer *player);
+    int (*channelHasPlayer)(const char *channel, FalconPlayer *player);
+    /* how many players it reached, -1 for an unknown channel or an invalid message */
+    int32_t (*channelSendMessage)(const char *channel, const char *message);
+    int32_t (*channelSendTranslated)(const char *channel, const FalconMessagePart *parts, uint32_t count);
+    /* what the player types goes to that channel from now on, NULL or "" for the public chat again; 0 for a channel
+       that does not reach the player. Once the channel is closed to them, their next message is not sent: they are told,
+       and their chat is public again */
+    int (*playerSetChatChannel)(FalconPlayer *player, const char *channel);
+    /* NULL for the public chat */
+    const char *(*playerChatChannel)(FalconPlayer *player);
+    /* PLAYER_CHAT and PLAYER_CHAT_AFTER: the channel the message is said in, NULL for the public chat. PLAYER_CHAT comes
+       for channels too: a plugin that copies the chat elsewhere has to look, or it gives away what was said to a few */
+    const char *(*eventChatChannel)(FalconEvent *event);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

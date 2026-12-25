@@ -1,11 +1,13 @@
 package falcon.api.internal;
 
 import falcon.api.BlockPos;
+import falcon.api.Translatable;
 import falcon.api.Vec3;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.ValueLayout;
+import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -67,6 +69,19 @@ public final class Interop {
             return MemorySegment.NULL;
         }
         return allocator.allocateFrom(value);
+    }
+
+    public static MemorySegment messageParts(SegmentAllocator allocator, List<Translatable> parts) {
+        long size = FalconAbi.MessagePart.LAYOUT.byteSize();
+        MemorySegment array = allocator.allocate(FalconAbi.MessagePart.LAYOUT, parts.size());
+        for (int index = 0; index < parts.size(); index++) {
+            Translatable part = parts.get(index);
+            MemorySegment entry = array.asSlice(index * size, size);
+            entry.set(ValueLayout.JAVA_INT, FalconAbi.MessagePart.KIND, part.kind());
+            entry.set(ValueLayout.JAVA_INT, FalconAbi.MessagePart.PARAMETER_COUNT, part.parameters().size());
+            entry.set(ValueLayout.ADDRESS, FalconAbi.MessagePart.TEXT, text(allocator, part.text()));
+        }
+        return array;
     }
 
     public static MemorySegment vec3(SegmentAllocator allocator, Vec3 value) {

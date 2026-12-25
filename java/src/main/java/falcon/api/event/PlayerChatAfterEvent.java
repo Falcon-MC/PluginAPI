@@ -19,7 +19,13 @@ public final class PlayerChatAfterEvent extends Event {
         return eventMessage();
     }
 
+    /** True for a private message (/tell) or one said in a channel. */
     public boolean isPrivate() {
         return eventState();
+    }
+
+    /** The channel it was said in, empty for the public chat and private messages. */
+    public String channel() {
+        return eventChatChannel();
     }
 }

@@ -10,6 +10,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
@@ -44,6 +45,30 @@ public final class Player {
         try (Arena arena = Arena.ofConfined()) {
             api().playerSendMessage(mHandle, Interop.text(arena, message));
         }
+    }
+
+    /** In the player's language. */
+    public boolean sendTranslated(Translatable message) {
+        try (Arena arena = Arena.ofConfined()) {
+            List<Translatable> parts = message.parts();
+            return api().playerSendTranslated(mHandle, Interop.messageParts(arena, parts), parts.size()) != 0;
+        }
+    }
+
+    /**
+     * What the player types goes to that channel from now on, an empty name for the public chat again. False for a
+     * channel that does not reach the player. Once it is closed to them, their next message is not sent: they are told,
+     * and their chat is public again.
+     */
+    public boolean setChatChannel(String channel) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSetChatChannel(mHandle, Interop.text(arena, channel)) != 0;
+        }
+    }
+
+    /** Empty for the public chat. */
+    public String chatChannel() {
+        return Interop.string(api().playerChatChannel(mHandle));
     }
 
     public void kick(String reason) {

@@ -1,6 +1,7 @@
 package falcon.api.command;
 
 import falcon.api.Player;
+import falcon.api.Translatable;
 import falcon.api.internal.Interop;
 import falcon.api.internal.PluginContext;
 
@@ -45,6 +46,14 @@ public final class CommandContext {
     public void reply(String message) {
         try (Arena arena = Arena.ofConfined()) {
             Interop.api().senderSendMessage(mSender, Interop.text(arena, message));
+        }
+    }
+
+    /** In the sender's language. */
+    public boolean replyTranslated(Translatable message) {
+        try (Arena arena = Arena.ofConfined()) {
+            List<Translatable> parts = message.parts();
+            return Interop.api().senderSendTranslated(mSender, Interop.messageParts(arena, parts), parts.size()) != 0;
         }
     }
 }

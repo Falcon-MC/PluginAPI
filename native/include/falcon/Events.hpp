@@ -123,6 +123,16 @@ namespace falcon {
         void setMessage(const std::string &message) const {
             detail::api().eventSetMessage(mHandle, message.c_str());
         }
+
+        /**
+         * The channel it is said in, empty for the public chat. A plugin that copies the chat elsewhere has to look, or
+         * it gives away what was said to a few.
+         */
+        std::string channel() const {
+            return detail::offers(&FalconServerApi::eventChatChannel)
+                           ? detail::text(detail::api().eventChatChannel(mHandle))
+                           : std::string();
+        }
     };
 
     class Events {

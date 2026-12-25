@@ -3,6 +3,7 @@
 #include "falcon/Entity.hpp"
 #include "falcon/Level.hpp"
 #include "falcon/Player.hpp"
+#include "falcon/Translatable.hpp"
 
 #include <optional>
 #include <string>
@@ -195,6 +196,13 @@ namespace falcon {
 
         static void broadcast(const std::string &message) {
             detail::api().broadcastMessage(message.c_str());
+        }
+
+        /** To everybody, each in their language. */
+        static bool broadcastTranslated(const Translatable &message) {
+            const std::vector<FalconMessagePart> parts = message.parts();
+            return detail::offers(&FalconServerApi::broadcastTranslated)
+                   && detail::api().broadcastTranslated(parts.data(), (uint32_t) parts.size()) != 0;
         }
 
         static std::optional<Level> level(Dimension dimension) {

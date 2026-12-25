@@ -21,4 +21,12 @@ public final class PlayerChatEvent extends Event {
     public void setMessage(String message) {
         eventSetMessage(message);
     }
+
+    /**
+     * The channel it is said in, empty for the public chat. A plugin that copies the chat elsewhere has to look, or it
+     * gives away what was said to a few.
+     */
+    public String channel() {
+        return eventChatChannel();
+    }
 }
