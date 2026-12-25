@@ -1591,6 +1591,22 @@ typedef struct FalconServerApi {
     /* PLAYER_CHAT and PLAYER_CHAT_AFTER: the channel the message is said in, NULL for the public chat. PLAYER_CHAT comes
        for channels too: a plugin that copies the chat elsewhere has to look, or it gives away what was said to a few */
     const char *(*eventChatChannel)(FalconEvent *event);
+
+    /* Gives one mob or player a component, such as "minecraft:rideable", over the ones of its definition and saved with
+       it; the others of its kind keep theirs. json is the component as an entity file of a behavior pack writes it, at
+       most 32 KiB; NULL hides the one of the definition instead, such as "minecraft:behavior.panic". The same name again
+       replaces it. Only what the server does for packs has an effect. 0 for another entity, a name without a namespace
+       or a json that is not an object. It is a setting, not a value to animate: every different text is kept until the
+       server stops, and beyond 16 MiB of them new ones are refused */
+    int (*entitySetComponent)(FalconEntity *entity, const char *name, const char *json);
+    /* takes back what entitySetComponent gave or hid: the one of the definition counts again; 0 for nothing to take */
+    int (*entityRemoveComponent)(FalconEntity *entity, const char *name);
+    /* whether a component is active, from the definition or given */
+    int (*entityHasComponent)(FalconEntity *entity, const char *name);
+    /* the json given under that name, "null" for a hidden one; NULL when entitySetComponent gave nothing */
+    const char *(*entityOwnComponent)(FalconEntity *entity, const char *name);
+    uint32_t (*entityOwnComponentCount)(FalconEntity *entity);
+    const char *(*entityOwnComponentName)(FalconEntity *entity, uint32_t index);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

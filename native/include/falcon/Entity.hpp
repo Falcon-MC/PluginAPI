@@ -113,6 +113,53 @@ namespace falcon {
             api.entitySetImmunityTicks(mHandle, ticks);
         }
 
+        /**
+         * Gives this mob or player a component, such as "minecraft:rideable", over the ones of its definition and saved
+         * with it; the others of its kind keep theirs. The json is the component as an entity file of a behavior pack
+         * writes it; the same name again replaces it. Only what the server does for packs has an effect. False for
+         * another entity, a name without a namespace or a json that is not an object.
+         */
+        bool setComponent(const std::string &name, const std::string &json = "{}") const {
+            return detail::offers(&FalconServerApi::entitySetComponent)
+                   && detail::api().entitySetComponent(mHandle, name.c_str(), json.c_str()) != 0;
+        }
+
+        /** Takes a component of the definition away from this one alone, such as "minecraft:behavior.panic". */
+        bool hideComponent(const std::string &name) const {
+            return detail::offers(&FalconServerApi::entitySetComponent)
+                   && detail::api().entitySetComponent(mHandle, name.c_str(), nullptr) != 0;
+        }
+
+        /** Takes back what setComponent gave or hideComponent hid: the definition's own counts again. */
+        bool removeComponent(const std::string &name) const {
+            return detail::offers(&FalconServerApi::entityRemoveComponent)
+                   && detail::api().entityRemoveComponent(mHandle, name.c_str()) != 0;
+        }
+
+        /** Whether a component is active, from the definition or given. */
+        bool hasComponent(const std::string &name) const {
+            return detail::offers(&FalconServerApi::entityHasComponent)
+                   && detail::api().entityHasComponent(mHandle, name.c_str()) != 0;
+        }
+
+        /** The json setComponent gave under that name, "null" for a hidden one. */
+        std::optional<std::string> ownComponent(const std::string &name) const {
+            if (!detail::offers(&FalconServerApi::entityOwnComponent))
+                return std::nullopt;
+            return detail::optionalText(detail::api().entityOwnComponent(mHandle, name.c_str()));
+        }
+
+        /** The names of the components given to this one or hidden from it. */
+        std::vector<std::string> ownComponents() const {
+            std::vector<std::string> names;
+            if (!detail::offers(&FalconServerApi::entityOwnComponentName))
+                return names;
+            const uint32_t count = detail::api().entityOwnComponentCount(mHandle);
+            for (uint32_t index = 0; index < count; ++index)
+                names.push_back(detail::text(detail::api().entityOwnComponentName(mHandle, index)));
+            return names;
+        }
+
         /** Sets the base maximum health; the current health is lowered to it when above. */
         bool setMaxHealth(float maximum) const {
             return detail::api().entitySetMaxHealth(mHandle, maximum) != 0;

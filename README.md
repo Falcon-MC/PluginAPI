@@ -320,6 +320,36 @@ if (std::optional<falcon::Player> bot = falcon::Server::spawnSimulatedPlayer("St
     bot->removeSimulated();
 ```
 
+### Components for one mob
+
+A mob behaves as its definition says, vanilla's or a behavior pack's, the same for all of its kind. A plugin can give one
+mob, or one player, a component of its own, without a pack: a cow that can be ridden, a zombie boss, a villager that
+stays where it is. The json is the component as an entity file writes it. It is saved with the mob and stays after a
+restart, even without the plugin:
+
+```cpp
+cow.setComponent("minecraft:rideable", R"({"seat_count":1,"family_types":["player"],"seats":{"position":[0,1.1,0]}})");
+
+boss.setComponent("minecraft:scale", R"({"value":2.0})");
+boss.setComponent("minecraft:health", R"({"value":200,"max":200})");
+
+merchant.setComponent("minecraft:movement", R"({"value":0.0})");
+merchant.hideComponent("minecraft:behavior.panic");
+merchant.removeComponent("minecraft:movement");
+```
+
+`hideComponent` takes a component of the definition away from this mob; `removeComponent` undoes either, and the
+definition counts again. Only the components Falcon supports for packs do something. Use it for settings, not for a value
+that changes all the time: every different text is kept until the server stops. For text of your own, use
+[persistent data](#persistent-data).
+
+| Language | Give, hide | Undo | Read |
+|---|---|---|---|
+| C | `entitySetComponent`, with a `NULL` json to hide | `entityRemoveComponent` | `entityHasComponent`, `entityOwnComponent`, `entityOwnComponentCount`, `entityOwnComponentName` |
+| C++, Java | `Entity.setComponent`, `hideComponent` | `removeComponent` | `hasComponent`, `ownComponent`, `ownComponents` |
+| Wasm | `entity-set-component`, with `none` to hide | `entity-remove-component` | `entity-has-component`, `entity-own-component`, `entity-own-component-count`, `entity-own-component-name` |
+| Internal | `giveComponent` of `MobActor` and `ServerPlayer`, with `"null"` to hide | `takeComponentBack` | `MobActor::getComponent`, `getOwnComponents` |
+
 ### Blocks for one player
 
 A plugin can show a block to one player, such as a glass wall around the spawn during a fight. The world keeps its own

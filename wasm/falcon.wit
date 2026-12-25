@@ -419,6 +419,21 @@ interface entities {
     /// 0 lets the next hit land in full; ticks given to an entity that was not hit stop nothing.
     entity-set-immunity-ticks: func(entity: entity, ticks: s32);
     entity-is-alive: func(entity: entity) -> bool;
+    /// Gives one mob or player a component, such as `minecraft:rideable`, over the ones of its definition and saved with
+    /// it; the others of its kind keep theirs. The json is the component as an entity file of a behavior pack writes it,
+    /// at most 32 KiB; `none` hides the one of the definition instead, such as `minecraft:behavior.panic`. The same name
+    /// again replaces it. Only what the server does for packs has an effect. False for another entity, a name without a
+    /// namespace or a json that is not an object. It is a setting, not a value to animate: every different text is kept
+    /// until the server stops.
+    entity-set-component: func(entity: entity, name: string, json: option<string>) -> bool;
+    /// Takes back what entity-set-component gave or hid: the one of the definition counts again.
+    entity-remove-component: func(entity: entity, name: string) -> bool;
+    /// Whether a component is active, from the definition or given.
+    entity-has-component: func(entity: entity, name: string) -> bool;
+    /// The json given under that name, "null" for a hidden one.
+    entity-own-component: func(entity: entity, name: string) -> option<string>;
+    entity-own-component-count: func(entity: entity) -> u32;
+    entity-own-component-name: func(entity: entity, index: u32) -> option<string>;
     entity-damage: func(entity: entity, amount: f32, cause: option<string>, attacker: option<entity>) -> bool;
     entity-kill: func(entity: entity);
     entity-remove: func(entity: entity);

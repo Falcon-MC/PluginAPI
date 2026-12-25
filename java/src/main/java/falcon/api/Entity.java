@@ -117,6 +117,62 @@ public final class Entity {
         api().entitySetImmunityTicks(mHandle, ticks);
     }
 
+    /** A component without settings, see {@link #setComponent(String, String)}. */
+    public boolean setComponent(String name) {
+        return setComponent(name, "{}");
+    }
+
+    /**
+     * Gives this mob or player a component, such as {@code minecraft:rideable}, over the ones of its definition and
+     * saved with it; the others of its kind keep theirs. The json is the component as an entity file of a behavior pack
+     * writes it; the same name again replaces it. Only what the server does for packs has an effect. False for another
+     * entity, a name without a namespace or a json that is not an object.
+     */
+    public boolean setComponent(String name, String json) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entitySetComponent(mHandle, Interop.text(arena, name), Interop.text(arena, json)) != 0;
+        }
+    }
+
+    /** Takes a component of the definition away from this one alone, such as {@code minecraft:behavior.panic}. */
+    public boolean hideComponent(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entitySetComponent(mHandle, Interop.text(arena, name), MemorySegment.NULL) != 0;
+        }
+    }
+
+    /** Takes back what setComponent gave or hideComponent hid: the definition's own counts again. */
+    public boolean removeComponent(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityRemoveComponent(mHandle, Interop.text(arena, name)) != 0;
+        }
+    }
+
+    /** Whether a component is active, from the definition or given. */
+    public boolean hasComponent(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().entityHasComponent(mHandle, Interop.text(arena, name)) != 0;
+        }
+    }
+
+    /** The json setComponent gave under that name, {@code null} as text for a hidden one. */
+    public Optional<String> ownComponent(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment json = api().entityOwnComponent(mHandle, Interop.text(arena, name));
+            return Interop.isNull(json) ? Optional.empty() : Optional.of(Interop.string(json));
+        }
+    }
+
+    /** The names of the components given to this one or hidden from it. */
+    public List<String> ownComponents() {
+        int count = api().entityOwnComponentCount(mHandle);
+        List<String> names = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            names.add(Interop.string(api().entityOwnComponentName(mHandle, index)));
+        }
+        return names;
+    }
+
     public boolean isAlive() {
         return api().entityIsAlive(mHandle) != 0;
     }
