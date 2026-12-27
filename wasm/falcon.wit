@@ -1,6 +1,6 @@
 /// The Falcon plugin API for WebAssembly plugins.
 ///
-/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.1) and calls it,
+/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.2) and calls it,
 /// so a Wasm plugin reaches exactly what a native plugin reaches. The only C entry without a counterpart is
 /// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread. CI checks
 /// that every other entry of the table has a function here.
@@ -12,7 +12,7 @@
 /// a stale id is simply not found. Levels and items are host-side handles that are checked on every call.
 /// Events and command senders have no handle: `event` and the sender functions of `commands` act on the
 /// event or command being handled and return default values outside a handler.
-package falcon:plugin@1.1.1;
+package falcon:plugin@1.1.2;
 
 interface types {
     /// The runtime id of a player. A player is also an entity, so the same id works with `entities`.
@@ -630,6 +630,8 @@ interface levels {
         -> list<block-pos>;
     /// 0 to 15, -1 outside the world or in an unloaded chunk.
     level-light-level: func(level: borrow<level>, position: block-pos, sky: bool) -> s32;
+    level-import-structure: func(target: borrow<level>, identifier: string, data: list<u8>, save-to-world: bool) -> bool;
+    level-delete-structure: func(target: borrow<level>, identifier: string) -> bool;
     structure-save: func(identifier: string, level: borrow<level>, low: block-pos, high: block-pos,
                          include-entities: bool, save-to-world: bool) -> bool;
     structure-delete: func(identifier: string) -> bool;

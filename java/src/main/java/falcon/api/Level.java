@@ -517,6 +517,29 @@ public final class Level {
         }
     }
 
+    /** Imports a Bedrock .mcstructure under an unused name in this world. */
+    public boolean importStructure(String identifier, byte[] data, boolean saveToWorld) {
+        if (data.length == 0 || data.length > 64 * 1024 * 1024)
+            return false;
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelImportStructure(mHandle, Interop.text(arena, identifier),
+                    arena.allocateFrom(ValueLayout.JAVA_BYTE, data), data.length, saveToWorld ? 1 : 0) != 0;
+        }
+    }
+
+    public boolean loadStructureFile(String identifier, java.nio.file.Path path, boolean saveToWorld)
+            throws java.io.IOException {
+        try (var input = java.nio.file.Files.newInputStream(path)) {
+            return importStructure(identifier, input.readNBytes(64 * 1024 * 1024 + 1), saveToWorld);
+        }
+    }
+
+    public boolean deleteStructure(String identifier) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().levelDeleteStructure(mHandle, Interop.text(arena, identifier)) != 0;
+        }
+    }
+
     /** Saves the region (at most 64 blocks in x and z) as a structure; false when the identifier is taken. */
     public boolean saveStructure(String identifier, BlockPos from, BlockPos to, boolean includeEntities,
                                  boolean saveToWorld) {

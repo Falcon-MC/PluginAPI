@@ -7,6 +7,7 @@
 #include "falcon/Vec3.hpp"
 
 #include <cstdint>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <vector>
@@ -300,6 +301,30 @@ namespace falcon {
 
         /** The boxes of the blocks between two corners that entities collide with. */
         std::vector<FalconBox> collisionBoxes(const Vec3 &from, const Vec3 &to) const;
+
+        /** Imports a Bedrock .mcstructure under an unused name in this world. */
+        bool importStructure(const std::string &identifier, const std::vector<uint8_t> &data,
+                             bool saveToWorld = false) const {
+            return !data.empty() && data.size() <= 64u * 1024 * 1024
+                   && detail::offers(&FalconServerApi::levelImportStructure)
+                   && detail::api().levelImportStructure(mHandle, identifier.c_str(), data.data(),
+                                                         static_cast<uint32_t>(data.size()), saveToWorld ? 1 : 0) != 0;
+        }
+
+        bool loadStructureFile(const std::string &identifier, const std::string &path, bool saveToWorld = false) const {
+            std::ifstream input(path, std::ios::binary | std::ios::ate);
+            const std::streamoff size = input.tellg();
+            if (size <= 0 || size > 64 * 1024 * 1024)
+                return false;
+            std::vector<uint8_t> data(static_cast<size_t>(size));
+            return input.seekg(0).read(reinterpret_cast<char *>(data.data()), size)
+                   && importStructure(identifier, data, saveToWorld);
+        }
+
+        bool deleteStructure(const std::string &identifier) const {
+            return detail::offers(&FalconServerApi::levelDeleteStructure)
+                   && detail::api().levelDeleteStructure(mHandle, identifier.c_str()) != 0;
+        }
 
         /**
          * Places a structure saved by the structure manager, a pack or a structure block, by identifier, with its

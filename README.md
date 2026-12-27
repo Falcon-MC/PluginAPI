@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.1-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.2-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -97,7 +97,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.1",
+  "api-version": "1.1.2",
   "main": "MyPlugin"
 }
 ```
@@ -270,6 +270,8 @@ if (std::optional<falcon::BlockHit> hit = level.raycastBlock(eyes.position(), {0
 for (const falcon::Entity &nearby: level.entitiesInBox({-8, 60, -8}, {8, 70, 8}))
     nearby.setOnFire(60);
 
+// Load once per world. Pass true as the third argument to keep it after a restart.
+level.loadStructureFile("mystructure:house", "structures/house.mcstructure");
 level.placeStructure("mystructure:house", {100, 64, 100}, 1);
 level.addTickingArea("spawn", {-16, 0, -16}, {16, 0, 16});
 falcon::Server::setDifficulty(falcon::Difficulty::Hard);
@@ -513,7 +515,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.1</version>
+    <version>1.1.2</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -542,7 +544,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.1",
+  "api-version": "1.1.2",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -577,7 +579,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.1`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.2`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

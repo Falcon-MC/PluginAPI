@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 1
+#define FALCON_API_VERSION_PATCH 2
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1614,6 +1614,11 @@ typedef struct FalconServerApi {
     int (*serverIsMuted)(const char *name);
     uint32_t (*serverMuteCount)(void);
     const char *(*serverMutedName)(uint32_t index);
+
+    /* Little-endian .mcstructure file contents, at most 64 MiB. Never replaces an existing identifier. */
+    int (*levelImportStructure)(FalconLevel *level, const char *identifier, const uint8_t *data, uint32_t length,
+                                int saveToWorld);
+    int (*levelDeleteStructure)(FalconLevel *level, const char *identifier);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
