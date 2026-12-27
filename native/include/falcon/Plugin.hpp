@@ -13,6 +13,7 @@
 #include "falcon/Translatable.hpp"
 
 #include <cstddef>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -145,19 +146,43 @@ namespace falcon {
         template<typename T>
         int entry(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks,
                   std::size_t minimumApiSize = sizeof(FalconServerApi)) {
-            if (api == nullptr || api->versionMajor != FALCON_API_VERSION_MAJOR)
+            if (api == nullptr || plugin == nullptr || callbacks == nullptr)
                 return 0;
 
-            if (api->size < minimumApiSize)
+            // A different major version cannot be trusted to have the same log function.
+            if (api->versionMajor != FALCON_API_VERSION_MAJOR) {
+                std::fprintf(stderr, "Falcon plugin requires API major %d, server provides %u.\n",
+                             FALCON_API_VERSION_MAJOR, static_cast<unsigned>(api->versionMajor));
                 return 0;
+            }
+
+            if (api->size < minimumApiSize) {
+                char message[320];
+                std::snprintf(message, sizeof(message),
+                              "Built with PluginAPI %d.%d.%d. Requires an API table of at least %zu bytes, "
+                              "server provides %u. Update Falcon or rebuild the plugin with matching headers.",
+                              FALCON_API_VERSION_MAJOR, FALCON_API_VERSION_MINOR, FALCON_API_VERSION_PATCH,
+                              minimumApiSize, static_cast<unsigned>(api->size));
+                if (api->size >= offsetof(FalconServerApi, log) + sizeof(api->log) && api->log != nullptr)
+                    api->log(plugin, FALCON_LOG_ERROR, message);
+                else
+                    std::fprintf(stderr, "%s\n", message);
+                return 0;
+            }
 
             gApi = api;
             gPlugin = plugin;
-            guarded("The plugin constructor threw an exception", [] {
+            try {
                 gInstance = std::make_unique<T>();
-            });
-            if (gInstance == nullptr)
+            } catch (const std::exception &error) {
+                char message[1024];
+                std::snprintf(message, sizeof(message), "The plugin constructor threw an exception: %s", error.what());
+                reportException(message);
                 return 0;
+            } catch (...) {
+                reportException("The plugin constructor threw an unknown exception");
+                return 0;
+            }
 
             callbacks->onLoad = &onLoad;
             callbacks->onEnable = &onEnable;

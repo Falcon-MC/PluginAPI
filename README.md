@@ -59,7 +59,9 @@ with the server's.
 ## Usage
 
 The API is a header-only CMake target named `Falcon::PluginAPI`. `falcon_add_plugin` creates the shared
-library with the right settings:
+library. For a specific server build, copy the PluginAPI `GIT_TAG` from Falcon's top-level `CMakeLists.txt`
+at that build's commit. Replace `main` below with that revision and configure in a fresh build directory.
+The server release number and the PluginAPI version can differ.
 
 ```cmake
 include(FetchContent)
@@ -68,7 +70,6 @@ FetchContent_Declare(
     falcon_plugin_api
     GIT_REPOSITORY https://github.com/Falcon-MC/PluginAPI.git
     GIT_TAG main
-    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(falcon_plugin_api)
 
@@ -105,6 +106,10 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 `api-version` is the oldest server API the plugin accepts: the server refuses a plugin that asks for a newer one
 (another major version, a newer minor, or a newer patch of the same minor). Native and Java plugins need it; the
 other runtimes don't read it.
+
+For `FALCON_PLUGIN`, set `api-version` to the version in the `falcon_api.h` used for compilation. The C++
+wrapper checks the server's function table size before constructing your plugin. Changing only the manifest
+cannot make a binary built with newer headers work with a smaller table.
 
 ### Rules every language shares
 

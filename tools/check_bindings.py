@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fails when a function or an event of falcon_api.h is missing from the C++ wrapper, the Java API or falcon.wit."""
 
+import json
 import pathlib
 import re
 import sys
@@ -61,6 +62,10 @@ def main():
 
     if "package falcon:plugin@%s;" % version not in wit:
         errors.append("falcon.wit is not package falcon:plugin@%s" % version)
+
+    manifest = json.loads(read(ROOT / "examples/native/HelloPlugin/plugin.json"))
+    if manifest.get("api-version") != version:
+        errors.append("The native HelloPlugin example must declare API %s" % version)
 
     for error in errors:
         print(error)
