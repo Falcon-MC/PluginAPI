@@ -46,6 +46,24 @@ namespace falcon {
             return list(detail::api().serverBanCount(), detail::api().serverBannedName);
         }
 
+        /** Zero seconds keeps the player muted until unmute. */
+        static bool mute(const std::string &name, uint32_t seconds = 0, const std::string &reason = "") {
+            const char *source = detail::api().pluginName(detail::plugin());
+            return detail::api().serverMute(name.c_str(), seconds, reason.c_str(), source) != 0;
+        }
+
+        static bool unmute(const std::string &name) {
+            return detail::api().serverUnmute(name.c_str()) != 0;
+        }
+
+        static bool isMuted(const std::string &name) {
+            return detail::api().serverIsMuted(name.c_str()) != 0;
+        }
+
+        static std::vector<std::string> mutedNames() {
+            return list(detail::api().serverMuteCount(), detail::api().serverMutedName);
+        }
+
         /** Bans an address, like /ban-ip, and kicks every player connected from it. */
         static bool banIp(const std::string &address, const std::string &reason = "") {
             return detail::api().serverBanIp(address.c_str(), reason.c_str(),

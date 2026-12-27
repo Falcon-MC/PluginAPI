@@ -207,6 +207,38 @@ public final class Server {
         return names;
     }
 
+    /** Zero seconds keeps the player muted until unmute. */
+    public boolean mute(String name, int seconds, String reason) {
+        if (seconds < 0) {
+            return false;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            return api().serverMute(Interop.text(arena, name), seconds, Interop.text(arena, reason),
+                    api().pluginName(mContext.handle())) != 0;
+        }
+    }
+
+    public boolean unmute(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().serverUnmute(Interop.text(arena, name)) != 0;
+        }
+    }
+
+    public boolean isMuted(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().serverIsMuted(Interop.text(arena, name)) != 0;
+        }
+    }
+
+    public List<String> mutedNames() {
+        int count = api().serverMuteCount();
+        List<String> names = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            names.add(Interop.string(api().serverMutedName(index)));
+        }
+        return names;
+    }
+
     /**
      * Bans an address, like /ban-ip, and kicks every player connected from it.
      */

@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 0
+#define FALCON_API_VERSION_PATCH 1
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1607,6 +1607,13 @@ typedef struct FalconServerApi {
     const char *(*entityOwnComponent)(FalconEntity *entity, const char *name);
     uint32_t (*entityOwnComponentCount)(FalconEntity *entity);
     const char *(*entityOwnComponentName)(FalconEntity *entity, uint32_t index);
+
+    /* Seconds from now, 0 for permanent. Replaces an existing mute, including its reason. */
+    int (*serverMute)(const char *name, uint32_t seconds, const char *reason, const char *source);
+    int (*serverUnmute)(const char *name);
+    int (*serverIsMuted)(const char *name);
+    uint32_t (*serverMuteCount)(void);
+    const char *(*serverMutedName)(uint32_t index);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.0-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.1-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -97,7 +97,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.0",
+  "api-version": "1.1.1",
   "main": "MyPlugin"
 }
 ```
@@ -454,9 +454,12 @@ a plugin that copies the chat elsewhere, to Discord for example, has to look at 
 
 ### Administration
 
-`falcon::Server` reaches the ban lists, the allow list, the server list entry, the tick rate and the other plugins:
+`falcon::Server` reaches the mute and ban lists, the allow list, the server list entry, the tick rate and the other plugins:
 
 ```cpp
+falcon::Server::mute("Alex", 1800, "Spam"); // 30 minutes, or pass 0 for a permanent mute
+if (falcon::Server::isMuted("Alex"))
+    falcon::Server::unmute("Alex");
 falcon::Server::ban("Griefer", "Breaking the spawn");
 falcon::Server::allowListAdd("Friend");
 falcon::Server::setMotd("Falcon - event tonight");
@@ -510,7 +513,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -539,7 +542,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.0",
+  "api-version": "1.1.1",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -574,7 +577,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.0`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.1`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.
