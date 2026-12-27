@@ -31,6 +31,7 @@ public final class JoinListener {
 
             Entity body = player.entity();
             scoreboard.setScore("joins", body, count);
+            player.sendScoreboard("Profile", java.util.List.of(player.name(), "Visits: " + count));
             body.addEffect(EffectType.SPEED, 200, 1, true);
             player.playSound("random.levelup", body.position());
             player.spawnParticle("minecraft:villager_happy", body.position());

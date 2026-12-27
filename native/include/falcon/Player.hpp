@@ -315,6 +315,23 @@ namespace falcon {
             detail::api().playerSendTitle(mHandle, title.c_str(), subtitle.c_str());
         }
 
+        /** Shows or updates this player's private sidebar with up to 15 lines in top-to-bottom order. */
+        bool sendScoreboard(const std::string &title, const std::vector<std::string> &lines) const {
+            if (lines.size() > FALCON_SCOREBOARD_MAX_LINES)
+                return false;
+            std::vector<const char *> values;
+            values.reserve(lines.size());
+            for (const std::string &line: lines)
+                values.push_back(line.c_str());
+            return detail::api().playerSendScoreboard(mHandle, title.c_str(), values.data(),
+                                                       static_cast<uint32_t>(values.size())) != 0;
+        }
+
+        /** Restores the current server sidebar if this plugin still owns the player's sidebar. */
+        bool removeScoreboard() const {
+            return detail::api().playerRemoveScoreboard(mHandle) != 0;
+        }
+
         /**
          * Shows a boss bar and returns its id. The newest bar of a player is displayed, the others wait behind it, and
          * a raid bar replaces them all while it is up. Percent goes from 0 to 1. Colors: 0 pink, 1 blue, 2 red,

@@ -160,6 +160,28 @@ public final class Player {
         }
     }
 
+    /** Shows or updates this player's private sidebar with up to 15 lines in top-to-bottom order. */
+    public boolean sendScoreboard(String title, List<String> lines) {
+        if (lines.size() > FalconAbi.SCOREBOARD_MAX_LINES) {
+            return false;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment values = MemorySegment.NULL;
+            if (!lines.isEmpty()) {
+                values = arena.allocate(ValueLayout.ADDRESS, lines.size());
+                for (int index = 0; index < lines.size(); index++) {
+                    values.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, lines.get(index)));
+                }
+            }
+            return api().playerSendScoreboard(mHandle, Interop.text(arena, title), values, lines.size()) != 0;
+        }
+    }
+
+    /** Restores the current server sidebar if this plugin still owns the player's sidebar. */
+    public boolean removeScoreboard() {
+        return api().playerRemoveScoreboard(mHandle) != 0;
+    }
+
     /**
      * Shows a boss bar and returns its id. The newest bar of a player is displayed, the others wait behind it, and a
      * raid bar replaces them all while it is up. Percent goes from 0 to 1. Colors: 0 pink, 1 blue, 2 red, 3 green,

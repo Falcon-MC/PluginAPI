@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.2-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.3-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -98,7 +98,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.2",
+  "api-version": "1.1.3",
   "main": "MyPlugin"
 }
 ```
@@ -190,6 +190,30 @@ falcon::Scoreboard::setScore("kills", "Herobrine", 99);
 for (const falcon::Score &score: falcon::Scoreboard::scores("kills"))
     logger().info(score.name + ": " + std::to_string(score.value));
 ```
+
+#### Personal sidebars
+
+Use `Player.sendScoreboard` on join and whenever the player's information changes. Only that player sees
+the title and lines. Send the full list again to update it, including any lines you want to keep. Falcon
+sends only changed rows while the title stays the same.
+
+```cpp
+player.sendScoreboard("Profile", {"Player: " + player.name(), "Coins: " + std::to_string(coins)});
+```
+
+```java
+player.sendScoreboard("Profile", List.of("Player: " + player.name(), "Coins: " + coins));
+```
+
+The C functions are `playerSendScoreboard` and `playerRemoveScoreboard`. WebAssembly exposes
+`player-send-scoreboard` and `player-remove-scoreboard` in `players`. Use a nonempty title and up to 15 lines
+in top-to-bottom order. Each string may contain up to 1024 UTF-8 bytes. Sending returns false for invalid
+input or a player without a spawned client.
+
+The last plugin to send a sidebar owns it. Calling `player.removeScoreboard()` or disabling that plugin restores the current
+server sidebar, including changes made while it was hidden. Removal returns false if another plugin owns
+the sidebar or none is active. Personal sidebars disappear on disconnect and never enter the saved scoreboard.
+The player list and below-name display stay global.
 
 ### Containers and signs
 
@@ -520,7 +544,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.2</version>
+    <version>1.1.3</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -549,7 +573,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.2",
+  "api-version": "1.1.3",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -584,7 +608,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.2`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.3`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

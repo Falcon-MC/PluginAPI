@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 2
+#define FALCON_API_VERSION_PATCH 3
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -398,6 +398,9 @@ typedef uint32_t FalconDisplaySlot;
 #define FALCON_DISPLAY_SLOT_SIDEBAR 0u
 #define FALCON_DISPLAY_SLOT_LIST 1u
 #define FALCON_DISPLAY_SLOT_BELOW_NAME 2u
+
+#define FALCON_SCOREBOARD_MAX_LINES 15u
+#define FALCON_SCOREBOARD_MAX_TEXT_BYTES 1024u
 
 typedef uint32_t FalconSignSide;
 #define FALCON_SIGN_FRONT 0u
@@ -1619,6 +1622,13 @@ typedef struct FalconServerApi {
     int (*levelImportStructure)(FalconLevel *level, const char *identifier, const uint8_t *data, uint32_t length,
                                 int saveToWorld);
     int (*levelDeleteStructure)(FalconLevel *level, const char *identifier);
+
+    /* Shows or replaces this player's private sidebar, top to bottom. The title must be nonempty. The title
+       and each line take at most FALCON_SCOREBOARD_MAX_TEXT_BYTES bytes each, up to FALCON_SCOREBOARD_MAX_LINES
+       lines. Returns 0 for invalid input or a player without a spawned client. */
+    int (*playerSendScoreboard)(FalconPlayer *player, const char *title, const char *const *lines, uint32_t count);
+    /* Restores the current server sidebar. Returns 0 if this plugin has no sidebar on the player. */
+    int (*playerRemoveScoreboard)(FalconPlayer *player);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
