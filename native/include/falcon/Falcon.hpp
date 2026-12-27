@@ -6,6 +6,7 @@
 #include "falcon/Channels.hpp"
 #include "falcon/Commands.hpp"
 #include "falcon/Config.hpp"
+#include "falcon/Container.hpp"
 #include "falcon/Content.hpp"
 #include "falcon/CustomBlock.hpp"
 #include "falcon/CustomEntity.hpp"

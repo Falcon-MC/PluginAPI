@@ -13,6 +13,7 @@ import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.ToIntFunction;
 
 public final class Player {
     private static final MemorySegment WINDOW_CLOSE = Upcalls.stub(MethodHandles.lookup(), "onWindowClose",
@@ -442,6 +443,12 @@ public final class Player {
      */
     public int openWindow(int containerType, BlockPos position, long actorUniqueId, int size,
                           BiConsumer<Player, Integer> onClose) {
+        return openWindow(containerType, position, actorUniqueId, size, onClose,
+                descriptor -> api().playerOpenWindow(mContext.handle(), mHandle, descriptor));
+    }
+
+    int openWindow(int containerType, BlockPos position, long actorUniqueId, int size,
+                   BiConsumer<Player, Integer> onClose, ToIntFunction<MemorySegment> open) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment descriptor = arena.allocate(FalconAbi.WindowDescriptor.LAYOUT);
             descriptor.set(ValueLayout.JAVA_INT, FalconAbi.WindowDescriptor.CONTAINER_TYPE, containerType);
@@ -457,7 +464,7 @@ public final class Player {
             }
             int window = 0;
             try {
-                window = api().playerOpenWindow(mContext.handle(), mHandle, descriptor);
+                window = open.applyAsInt(descriptor);
                 return window;
             } finally {
                 if (window == 0 && onClose != null) {

@@ -246,3 +246,11 @@ void exports_falcon_plugin_plugin_on_window_close(uint32_t handler, exports_falc
     (void) player;
     (void) window;
 }
+
+__attribute__((weak))
+void exports_falcon_plugin_plugin_on_container_close(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
+                                                     uint32_t reason) {
+    (void) handler;
+    (void) player;
+    (void) reason;
+}

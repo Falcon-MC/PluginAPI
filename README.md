@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.2-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.3-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -98,7 +98,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.2",
+  "api-version": "1.1.3",
   "main": "MyPlugin"
 }
 ```
@@ -212,6 +212,20 @@ level.setSignText({12, 64, 10}, "Welcome!");
 A plugin can also open a container window that belongs to no block, such as a chest menu, with
 `Player::openWindow` (`playerOpenWindow` in C): the client draws it from a block or an entity it knows, the items
 are the plugin's, moves in it fire `InventoryTransactionEvent` and a callback runs when it closes.
+
+From 1.26.70 on the game has a chest style screen of its own, without a block or an entity behind it. A `Container`
+opens there, or as a window for older game versions, and several players can share its slots:
+
+```cpp
+std::optional<falcon::Container> menu = falcon::Container::create(27);
+menu->setItem(13, *falcon::Item::create("minecraft:diamond"));
+menu->open(player, "Menu", [](const falcon::Player &viewer, falcon::ContainerCloseReason) {
+    viewer.sendMessage("See you!");
+});
+```
+
+Keep the container as long as it has to stay open: its destructor closes the screens. A move is refused by cancelling
+its `InventoryTransactionEvent`.
 
 ### Persistent data
 
@@ -520,7 +534,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.2</version>
+    <version>1.1.3</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -549,7 +563,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.2",
+  "api-version": "1.1.3",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -584,7 +598,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.2`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.3`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

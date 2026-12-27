@@ -65,6 +65,11 @@ public final class Server {
         }
     }
 
+    /** Empty for a size out of 1 to {@link Container#MAX_SIZE}. */
+    public Optional<Container> createContainer(int size) {
+        return Container.create(mContext, size);
+    }
+
     public int blockNetworkId(String name, String statesJson) {
         try (Arena arena = Arena.ofConfined()) {
             return api().serverBlockNetworkId(Interop.text(arena, name), Interop.nullableText(arena, statesJson));
