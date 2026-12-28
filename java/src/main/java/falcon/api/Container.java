@@ -22,7 +22,7 @@ public final class Container implements AutoCloseable {
     private static final MemorySegment CONTAINER_CLOSE = Upcalls.stub(MethodHandles.lookup(), "onContainerClose",
             FalconAbi.CONTAINER_CLOSE_HANDLER);
     private final PluginContext mContext;
-    private final MemorySegment mHandle;
+    private MemorySegment mHandle;
 
     private Container(PluginContext context, MemorySegment handle) {
         mContext = context;
@@ -91,10 +91,19 @@ public final class Container implements AutoCloseable {
         return api().playerCloseContainer(player.handle(), mHandle) != 0;
     }
 
-    /** Destroys it: the screens showing it close and their handlers still run. */
+    /**
+     * Destroys it: the screens showing it close and their handlers still run. Nothing happens the second time; a closed
+     * container has no size and no items, and opens nowhere.
+     */
     @Override
     public void close() {
-        api().containerDestroy(mContext.handle(), mHandle);
+        MemorySegment handle = mHandle;
+        if (Interop.isNull(handle)) {
+            return;
+        }
+        // first: a close handler may come back here, and another container may take the address
+        mHandle = MemorySegment.NULL;
+        api().containerDestroy(mContext.handle(), handle);
     }
 
     private record ContainerClose(PluginContext context, BiConsumer<Player, ContainerCloseReason> handler) {
