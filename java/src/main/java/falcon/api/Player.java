@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.ToIntFunction;
 
 public final class Player {
     public static final int SCOREBOARD_MAX_LINES = FalconAbi.SCOREBOARD_MAX_LINES;
@@ -521,6 +522,12 @@ public final class Player {
      */
     public int openWindow(int containerType, BlockPos position, long actorUniqueId, int size,
                           BiConsumer<Player, Integer> onClose) {
+        return openWindow(containerType, position, actorUniqueId, size, onClose,
+                descriptor -> api().playerOpenWindow(mContext.handle(), mHandle, descriptor));
+    }
+
+    int openWindow(int containerType, BlockPos position, long actorUniqueId, int size,
+                   BiConsumer<Player, Integer> onClose, ToIntFunction<MemorySegment> open) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment descriptor = arena.allocate(FalconAbi.WindowDescriptor.LAYOUT);
             descriptor.set(ValueLayout.JAVA_INT, FalconAbi.WindowDescriptor.CONTAINER_TYPE, containerType);
@@ -536,7 +543,7 @@ public final class Player {
             }
             int window = 0;
             try {
-                window = api().playerOpenWindow(mContext.handle(), mHandle, descriptor);
+                window = open.applyAsInt(descriptor);
                 return window;
             } finally {
                 if (window == 0 && onClose != null) {

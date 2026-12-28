@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 5
+#define FALCON_API_VERSION_PATCH 6
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -514,6 +514,43 @@ typedef struct FalconWindowDescriptor {
     FalconWindowCloseHandler onClose;
     void *userData;
 } FalconWindowDescriptor;
+
+/* slots a plugin keeps in memory and shows to any number of players at once: what one of them moves, the others see.
+   Main thread. It lives until containerDestroy or until its plugin is disabled */
+typedef struct FalconContainer FalconContainer;
+
+#define FALCON_CONTAINER_MAX_SIZE 54u
+/* in bytes */
+#define FALCON_CONTAINER_MAX_TITLE_LENGTH 256u
+
+/* what playerOpenContainer answers */
+typedef uint32_t FalconContainerOpenResult;
+#define FALCON_CONTAINER_OPENED 0u
+/* still loading into the world or changing dimension */
+#define FALCON_CONTAINER_PLAYER_NOT_READY 1u
+#define FALCON_CONTAINER_PLAYER_DEAD 2u
+#define FALCON_CONTAINER_PLAYER_SLEEPING 3u
+#define FALCON_CONTAINER_PLAYER_SPECTATING 4u
+/* the client has not confirmed yet that the previous screen closed: try again a few ticks later */
+#define FALCON_CONTAINER_PREVIOUS_SCREEN_CLOSING 5u
+#define FALCON_CONTAINER_SCREEN_OPEN 6u
+/* the player's game version has no virtual container screen: use playerOpenContainerWindow */
+#define FALCON_CONTAINER_UNSUPPORTED 7u
+/* a handle that is gone or belongs to another plugin, or a title that is too long */
+#define FALCON_CONTAINER_INVALID 8u
+
+/* why a virtual container screen closed */
+typedef uint32_t FalconContainerCloseReason;
+#define FALCON_CONTAINER_CLOSED_BY_PLAYER 0u
+#define FALCON_CONTAINER_CLOSED_DEATH 1u
+#define FALCON_CONTAINER_CLOSED_LEFT 2u
+#define FALCON_CONTAINER_CLOSED_SPECTATING 3u
+#define FALCON_CONTAINER_CLOSED_BY_SERVER 4u
+/* the client refused the screen, for example because the chat or a form was open */
+#define FALCON_CONTAINER_CLOSED_USER_BUSY 5u
+
+/* called once for each screen that opened, whoever closed it */
+typedef void (*FalconContainerCloseHandler)(FalconPlayer *player, FalconContainerCloseReason reason, void *userData);
 
 /* what the game knows of an item type; the name is the English one, kept until the server stops */
 typedef struct FalconItemInfo {
@@ -1658,6 +1695,31 @@ typedef struct FalconServerApi {
     /* Current collision dimensions in blocks. Width is the larger horizontal extent. Returns 0 if unavailable. */
     float (*entityWidth)(FalconEntity *entity);
     float (*entityHeight)(FalconEntity *entity);
+    /* Main thread for all of these. An empty container of 1 to FALCON_CONTAINER_MAX_SIZE slots, NULL for another size */
+    FalconContainer *(*containerCreate)(FalconPlugin *plugin, uint32_t size);
+    /* closes the screens showing it first, their close handlers still run; 0 for a container of another plugin */
+    int (*containerDestroy)(FalconPlugin *plugin, FalconContainer *container);
+    /* 0 once it is destroyed */
+    uint32_t (*containerSize)(FalconContainer *container);
+    /* a copy of what the slot holds now, to free with itemDestroy */
+    FalconItem *(*containerItem)(FalconContainer *container, uint32_t slot);
+    /* every player looking at it sees the change at the end of the tick */
+    int (*containerSetItem)(FalconContainer *container, uint32_t slot, FalconItem *item);
+    /* whether the player's game version has the virtual container screen, 1.26.70 and up */
+    int (*playerSupportsContainers)(FalconPlayer *player);
+    /* shows the container in the game's own chest style screen, without a block or an entity behind it. title may be a
+       localization key, NULL for none. onClose may be NULL. Moves in it fire INVENTORY_TRANSACTION with the "container"
+       source or destination, which can refuse them */
+    FalconContainerOpenResult (*playerOpenContainer)(FalconPlugin *plugin, FalconPlayer *player,
+                                                     FalconContainer *container, const char *title,
+                                                     FalconContainerCloseHandler onClose, void *userData);
+    /* playerOpenWindow with the slots of a container, for older game versions and for screens other than a chest:
+       descriptor->size is ignored. Returns the window, 0 while another one is open */
+    uint32_t (*playerOpenContainerWindow)(FalconPlugin *plugin, FalconPlayer *player, FalconContainer *container,
+                                          const FalconWindowDescriptor *descriptor);
+    /* closes the player's screen on that container, opened either way; 0 when there is none or it is closing already.
+       The close handler of playerOpenContainer waits for the client's answer */
+    int (*playerCloseContainer)(FalconPlayer *player, FalconContainer *container);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
