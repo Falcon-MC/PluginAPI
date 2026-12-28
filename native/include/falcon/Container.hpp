@@ -42,7 +42,7 @@ namespace falcon {
 
         static constexpr uint32_t MAX_SIZE = FALCON_CONTAINER_MAX_SIZE;
 
-        /** Whether the server has containers: from API 1.1.3 on. */
+        /** Whether the server has containers: from API 1.1.4 on. */
         static bool available() {
             return detail::offers(&FalconServerApi::playerCloseContainer);
         }
