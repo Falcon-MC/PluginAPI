@@ -132,7 +132,7 @@ namespace falcon {
 
         /**
          * The node a sender needs for a command of this plugin, or for its overload of that index: without it the
-         * client is not shown it and the server refuses the line. False on a server older than API 1.1.7.
+         * client is not shown it and the server refuses the line. False on a server older than API 1.2.0.
          */
         bool setPermission(const std::string &command, const std::string &node, int32_t overload = -1) const {
             return detail::offers(&FalconServerApi::commandSetPermission)

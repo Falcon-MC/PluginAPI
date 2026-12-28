@@ -152,7 +152,11 @@ namespace falcon {
         }
 
         inline bool readInteger(const std::string &text, int64_t &out) {
-            const char *begin = text.data() + (!text.empty() && text[0] == '+' ? 1 : 0);
+            // from_chars takes no plus sign, and would take the minus of +-5
+            const bool plus = !text.empty() && text[0] == '+';
+            if (plus && text.size() > 1 && text[1] == '-')
+                return false;
+            const char *begin = text.data() + (plus ? 1 : 0);
             const char *end = text.data() + text.size();
             const std::from_chars_result result = std::from_chars(begin, end, out);
             return result.ec == std::errc() && result.ptr == end;
@@ -176,6 +180,9 @@ namespace falcon {
             const bool relative = !text.empty() && text[0] == '~';
             int64_t value = 0;
             if ((!relative || text.size() > 1) && !readInteger(relative ? text.substr(1) : text, value))
+                return false;
+            // before the origin: the sum of a huge offset would overflow
+            if (value < -60000000 || value > 60000000)
                 return false;
             value += relative ? origin : 0;
             if (value < -30000000 || value > 30000000)
@@ -442,12 +449,13 @@ namespace falcon {
             const Shows shows[] = {&show<std::decay_t<Args>>..., nullptr};
 
             Branch branch;
+            branch.text = std::make_shared<const std::string>(text);
             (takeNode(attributes, branch.node), ...);
             const std::string node = branch.node;
             std::vector<CommandParameter> overload;
             std::size_t count = 0;
             CommandPart part;
-            for (std::string_view rest = text; detail::nextPart(rest, part);) {
+            for (std::string_view rest = *branch.text; detail::nextPart(rest, part);) {
                 const std::string name(part.name);
                 overload.push_back(part.isWord() ? CommandParameter{name, CommandParamType::Enum, false, {name}}
                                                  : shows[count++](part));
@@ -500,6 +508,8 @@ namespace falcon {
         }
 
         struct Branch {
+            /** Its parts point into it, and a text built at run time does not outlive the registration. */
+            std::shared_ptr<const std::string> text;
             /** Empty for everyone who may run the command. */
             std::string node;
             std::vector<Parameter> parameters;

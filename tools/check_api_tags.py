@@ -1,4 +1,4 @@
-"""Verify the documented Git tag and preserve the function table of every earlier patch."""
+"""Verify the documented Git tag and preserve the function table of every earlier version of this major one."""
 
 import re
 import subprocess
@@ -23,25 +23,24 @@ def fields(header):
 
 def main():
     current = read(HEADER)
-    major, minor, patch = version(current)
-    prefix = f"V{major}.{minor}."
-    expected = prefix + str(patch)
+    now = version(current)
+    expected = "V" + ".".join(map(str, now))
     if re.findall(r"^\s*GIT_TAG\s+(\S+)", read(ROOT / "README.md"), re.M) != [expected]:
         sys.exit(f"Document the current API tag {expected} in the CMake example")
-    tags = set(git("tag", "--list", prefix + "*").splitlines())
+    tags = sorted((tuple(map(int, tag[1:].split("."))), tag) for tag in git("tag", "--list", f"V{now[0]}.*").splitlines())
+    if not tags:
+        sys.exit("No earlier version found. Fetch tags with git fetch --tags")
     table = fields(current)
-    for n in range(patch + 1):
-        tag = prefix + str(n)
-        if n == patch and tag not in tags:
-            break  # A release commit can reach CI before its tag.
-        if tag not in tags:
-            sys.exit(f"Missing {tag}. Fetch tags with git fetch --tags")
+    # The API carries the version of the Falcon release it ships with, and is tagged with it: until then it has no tag.
+    for tagged, tag in tags:
+        if tagged > now:
+            sys.exit(f"{tag} is newer than this version")
         header = git("show", f"refs/tags/{tag}:{HEADER.relative_to(ROOT).as_posix()}")
-        if version(header) != (major, minor, n):
+        if version(header) != tagged:
             sys.exit(f"{tag} names the wrong API version")
         previous = fields(header)
-        if table[:len(previous)] != previous or (n == patch and previous != table):
-            sys.exit(f"FalconServerApi differs from {tag}. Append new entries in a new patch version.")
+        if table[:len(previous)] != previous or (tagged == now and previous != table):
+            sys.exit(f"FalconServerApi differs from {tag}. Append new entries in a new version.")
         print(f"{tag}: {len(previous)} table fields preserved")
 
 
