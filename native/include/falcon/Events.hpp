@@ -142,27 +142,25 @@ namespace falcon {
                     bool ignoreCancelled = false) const {
             // custom events are matched by name: an unnamed subscription would never fire
             static_assert(T::TYPE != FALCON_EVENT_CUSTOM, "subscribe to custom events with services().on(name, ...)");
-            auto stored = std::make_shared<std::function<void(T &)>>(std::move(handler));
+            auto stored = std::make_shared<detail::Callback<std::function<void(T &)>>>(std::move(handler));
             const uint64_t subscription = detail::api().subscribe(detail::plugin(), T::TYPE,
                                                                   (FalconEventPriority) priority,
                                                                   ignoreCancelled ? 1 : 0, &dispatch<T>, stored.get());
-            if (subscription != 0)
-                detail::gSubscriptions[subscription] = std::move(stored);
-            return subscription;
+            return detail::rememberSubscription(subscription, stored);
         }
 
-        /** Also ends subscriptions made with services().on. */
+        /** Ends standard or custom event subscriptions on the server thread. */
         void off(uint64_t subscription) const {
-            detail::api().unsubscribe(subscription);
-            detail::retire(detail::gSubscriptions, subscription);
+            detail::unsubscribe(subscription);
         }
 
     private:
         template<typename T>
         static void dispatch(FalconEvent *handle, void *userData) {
             detail::guarded("An event handler threw an exception", [&] {
+                auto callback = static_cast<detail::Callback<std::function<void(T &)>> *>(userData)->shared_from_this();
                 T event(handle);
-                (*static_cast<std::function<void(T &)> *>(userData))(event);
+                callback->mHandler(event);
             });
         }
     };

@@ -6,6 +6,7 @@ import falcon.api.internal.PluginContext;
 
 import java.lang.foreign.MemorySegment;
 import java.util.List;
+import java.util.Optional;
 
 public final class EntityDeathEvent extends Event {
     EntityDeathEvent(PluginContext context, MemorySegment handle) {
@@ -14,6 +15,11 @@ public final class EntityDeathEvent extends Event {
 
     public Entity entity() {
         return eventEntity();
+    }
+
+    /** The entity that dealt the fatal damage, when known. */
+    public Optional<Entity> attacker() {
+        return eventAttacker();
     }
 
     /** The stacks are borrowed until the event ends or the drops are replaced. */

@@ -19,7 +19,7 @@ public final class PlayerLoginAttemptEvent extends Event {
     }
 
     public boolean requiresAuthentication() {
-        return eventState();
+        return eventState() || eventAmount() != 0.0;
     }
 
     /** Requires Xbox authentication for this login; a plugin can require it, never waive it. */

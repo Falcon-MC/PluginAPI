@@ -6,15 +6,22 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToLongFunction;
 
 public final class PluginContext {
     private static final ThreadLocal<PluginContext> PENDING = new ThreadLocal<>();
 
     private final MemorySegment mHandle;
     private final String mName;
+    private final Thread mServerThread = Thread.currentThread();
+    private final Map<Long, MemorySegment> mSubscriptions = new HashMap<>();
+    private final Map<String, MemorySegment> mProviders = new HashMap<>();
     private volatile ClassLoader mClassLoader;
     private volatile Plugin mPlugin;
+    private boolean mLoadSucceeded;
 
     PluginContext(MemorySegment handle, String name) {
         mHandle = handle;
@@ -45,6 +52,86 @@ public final class PluginContext {
 
     Plugin plugin() {
         return mPlugin;
+    }
+
+    ClassLoader classLoader() {
+        return mClassLoader;
+    }
+
+    void onLoad() {
+        mLoadSucceeded = test("onLoad threw an exception", () -> {
+            mPlugin.onLoad();
+            return true;
+        });
+    }
+
+    boolean loaded() {
+        return mLoadSucceeded;
+    }
+
+    public long subscribe(Object handler, ToLongFunction<MemorySegment> register) {
+        if (!onServerThread("subscribe")) {
+            return 0;
+        }
+        MemorySegment token = Upcalls.register(handler);
+        boolean remembered = false;
+        try {
+            long id = register.applyAsLong(token);
+            if (id != 0) {
+                try {
+                    mSubscriptions.put(id, token);
+                } catch (RuntimeException | Error failure) {
+                    Interop.api().unsubscribe(id);
+                    throw failure;
+                }
+                remembered = true;
+            }
+            return id;
+        } finally {
+            if (!remembered) {
+                release(token);
+            }
+        }
+    }
+
+    public void unsubscribe(long id) {
+        if (!onServerThread("unsubscribe")) {
+            return;
+        }
+        MemorySegment token = mSubscriptions.get(id);
+        if (token != null) {
+            Interop.api().unsubscribe(id);
+            release(mSubscriptions.remove(id));
+        }
+    }
+
+    public boolean onServerThread(String operation) {
+        if (Thread.currentThread() == mServerThread) {
+            return true;
+        }
+        log(FalconAbi.LOG_WARNING, operation + " must run on the server thread");
+        return false;
+    }
+
+    public void rememberProvider(String name, MemorySegment token) {
+        release(mProviders.put(name, token));
+    }
+
+    public void forgetProvider(String name) {
+        release(mProviders.remove(name));
+    }
+
+    void releaseEventCallbacks() {
+        mSubscriptions.values().forEach(PluginContext::release);
+        mSubscriptions.clear();
+        mProviders.values().forEach(PluginContext::release);
+        mProviders.clear();
+    }
+
+    private static void release(MemorySegment token) {
+        if (token != null) {
+            Upcalls.release(token, Object.class);
+        }
     }
 
     public MemorySegment handle() {

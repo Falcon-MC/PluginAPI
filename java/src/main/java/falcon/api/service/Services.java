@@ -11,10 +11,8 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class Services {
@@ -24,8 +22,6 @@ public final class Services {
     private static final ThreadLocal<Arena> RESPONSES = new ThreadLocal<>();
 
     private final PluginContext mContext;
-    private final Map<String, MemorySegment> mProvided = new ConcurrentHashMap<>();
-    private final Map<Long, MemorySegment> mListeners = new ConcurrentHashMap<>();
 
     public Services(PluginContext context) {
         mContext = context;
@@ -33,31 +29,33 @@ public final class Services {
 
     public boolean provide(String name, ServiceHandler handler) {
         Objects.requireNonNull(handler, "handler");
+        if (!mContext.onServerThread("provide")) {
+            return false;
+        }
         MemorySegment userData = Upcalls.register(new Provider(mContext, handler));
+        boolean provided = false;
         try (Arena arena = Arena.ofConfined()) {
-            boolean provided = Interop.api().registerService(mContext.handle(), Interop.text(arena, name), SERVE,
+            provided = Interop.api().registerService(mContext.handle(), Interop.text(arena, name), SERVE,
                     userData) != 0;
+            if (provided) {
+                mContext.rememberProvider(name, userData);
+            }
+            return provided;
+        } finally {
             if (!provided) {
                 Upcalls.release(userData, Provider.class);
-                return false;
             }
         }
-
-        MemorySegment previous = mProvided.put(name, userData);
-        if (previous != null) {
-            Upcalls.release(previous, Provider.class);
-        }
-        return true;
     }
 
     public void withdraw(String name) {
+        if (!mContext.onServerThread("withdraw")) {
+            return;
+        }
         try (Arena arena = Arena.ofConfined()) {
             Interop.api().unregisterService(mContext.handle(), Interop.text(arena, name));
         }
-        MemorySegment userData = mProvided.remove(name);
-        if (userData != null) {
-            Upcalls.release(userData, Provider.class);
-        }
+        mContext.forgetProvider(name);
     }
 
     public boolean has(String name) {
@@ -103,26 +101,17 @@ public final class Services {
     public long on(String name, Consumer<? super CustomEvent> handler, EventPriority priority,
                    boolean ignoreCancelled) {
         Objects.requireNonNull(handler, "handler");
-        MemorySegment userData = Upcalls.register(new Listener(mContext, handler));
         try (Arena arena = Arena.ofConfined()) {
-            long id = Interop.api().subscribeCustomEvent(mContext.handle(), Interop.text(arena, name),
-                    priority.value(), ignoreCancelled ? 1 : 0, DISPATCH, userData);
-            if (id == 0) {
-                Upcalls.release(userData, Listener.class);
-                return 0;
-            }
-            mListeners.put(id, userData);
-            return id;
+            MemorySegment eventName = Interop.text(arena, name);
+            return mContext.subscribe(new Listener(mContext, handler),
+                    token -> Interop.api().subscribeCustomEvent(mContext.handle(), eventName,
+                            priority.value(), ignoreCancelled ? 1 : 0, DISPATCH, token));
         }
     }
 
-    /** Ends a custom event subscription made with {@link #on}. */
+    /** Ends a standard or custom event subscription of this plugin on the server thread. */
     public void off(long subscription) {
-        Interop.api().unsubscribe(subscription);
-        MemorySegment userData = mListeners.remove(subscription);
-        if (userData != null) {
-            Upcalls.release(userData, Listener.class);
-        }
+        mContext.unsubscribe(subscription);
     }
 
     public CustomEventResult fire(String name) {

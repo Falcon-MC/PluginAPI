@@ -238,6 +238,11 @@ namespace falcon {
             return Player(detail::api().eventPlayer(mHandle));
         }
 
+        /** The client port. */
+        int32_t port() const {
+            return static_cast<int32_t>(detail::api().eventAmount(mHandle));
+        }
+
         std::string kickMessage() const {
             return detail::text(detail::api().eventMessage(mHandle));
         }
@@ -539,7 +544,7 @@ namespace falcon {
             detail::api().eventSetTo(mHandle, position.raw());
         }
 
-        /** The destination level when the teleport changes level; empty within the same level. */
+        /** The destination level, if the teleport source supplies one. */
         std::optional<Level> level() const {
             FalconLevel *destination = detail::api().eventLevel(mHandle);
             if (destination == nullptr)
@@ -733,7 +738,7 @@ namespace falcon {
             return detail::text(detail::api().eventData(mHandle));
         }
 
-        /** Changes the proposed skin; a skin the server cannot read refuses the change. */
+        /** Accepts a proposed skin or the pair returned by skins(). An invalid proposal refuses the change. */
         void setSkins(const std::string &json) const {
             detail::api().eventSetData(mHandle, json.c_str());
         }
@@ -1130,7 +1135,7 @@ namespace falcon {
         }
 
         bool requiresAuthentication() const {
-            return detail::api().eventState(mHandle) != 0;
+            return detail::api().eventState(mHandle) != 0 || detail::api().eventAmount(mHandle) != 0.0;
         }
 
         /** Requires Xbox authentication for this login; a plugin can require it, never waive it. */

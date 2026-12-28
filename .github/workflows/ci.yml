@@ -61,6 +61,9 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
 
+      - name: Test native event callbacks
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
   java:
     name: java-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -87,6 +90,13 @@ jobs:
 
       - name: Build the Java API
         run: mvn -B -f java/pom.xml install
+
+      - name: Test Java event callbacks
+        shell: bash
+        run: |
+          separator=":"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then separator=";"; fi
+          java --enable-native-access=ALL-UNNAMED -cp "java/target/classes${separator}java/target/test-classes" falcon.api.internal.EventCallbacksTest
 
       - name: Build the example plugin
         run: mvn -B -f examples/java/HelloPlugin/pom.xml package

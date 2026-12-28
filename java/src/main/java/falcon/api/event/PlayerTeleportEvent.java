@@ -38,7 +38,7 @@ public final class PlayerTeleportEvent extends Event {
         return eventCause();
     }
 
-    /** The destination level when the teleport changes level; empty within the same level. */
+    /** The destination level, if the teleport source supplies one. */
     public Optional<Level> level() {
         MemorySegment destination = api().eventLevel(mHandle);
         return Interop.isNull(destination) ? Optional.empty() : Optional.of(new Level(mContext, destination));

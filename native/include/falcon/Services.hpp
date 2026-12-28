@@ -44,17 +44,24 @@ namespace falcon {
         using CustomHandler = std::function<void(CustomEvent &event)>;
 
         bool provide(const std::string &name, Handler handler) const {
-            auto stored = std::make_shared<Handler>(std::move(handler));
-            if (detail::api().registerService(detail::plugin(), name.c_str(), &serve, stored.get()) == 0)
+            if (!detail::onServerThread("provide must run on the server thread"))
                 return false;
-            detail::retire(detail::gServices, name);
-            detail::gServices[name] = std::move(stored);
+            auto stored = std::make_shared<detail::Callback<Handler>>(std::move(handler));
+            const auto [slot, inserted] = detail::gServices.try_emplace(name);
+            if (detail::api().registerService(detail::plugin(), name.c_str(), &serve, stored.get()) == 0) {
+                if (inserted)
+                    detail::gServices.erase(slot);
+                return false;
+            }
+            auto previous = std::exchange(slot->second, std::move(stored));
             return true;
         }
 
         void withdraw(const std::string &name) const {
+            if (!detail::onServerThread("withdraw must run on the server thread"))
+                return;
             detail::api().unregisterService(detail::plugin(), name.c_str());
-            detail::retire(detail::gServices, name);
+            auto removed = detail::gServices.extract(name);
         }
 
         bool has(const std::string &name) const {
@@ -79,18 +86,15 @@ namespace falcon {
         /** The subscription ends with events().off or off. */
         uint64_t on(const std::string &name, CustomHandler handler, EventPriority priority = EventPriority::Normal,
                     bool ignoreCancelled = false) const {
-            auto stored = std::make_shared<CustomHandler>(std::move(handler));
+            auto stored = std::make_shared<detail::Callback<CustomHandler>>(std::move(handler));
             const uint64_t subscription = detail::api().subscribeCustomEvent(
                     detail::plugin(), name.c_str(), (FalconEventPriority) priority, ignoreCancelled ? 1 : 0, &dispatch,
                     stored.get());
-            if (subscription != 0)
-                detail::gSubscriptions[subscription] = std::move(stored);
-            return subscription;
+            return detail::rememberSubscription(subscription, stored);
         }
 
         void off(uint64_t subscription) const {
-            detail::api().unsubscribe(subscription);
-            detail::retire(detail::gSubscriptions, subscription);
+            detail::unsubscribe(subscription);
         }
 
         CustomEventResult fire(const std::string &name, const std::string &data = std::string(),
@@ -106,18 +110,21 @@ namespace falcon {
 
     private:
         static const char *serve(const char *request, void *userData) {
-            thread_local std::string response;
-            response.clear();
+            std::string value;
             detail::guarded("A service handler threw an exception", [&] {
-                response = (*static_cast<Handler *>(userData))(detail::text(request));
+                auto callback = static_cast<detail::Callback<Handler> *>(userData)->shared_from_this();
+                value = callback->mHandler(detail::text(request));
             });
+            thread_local std::string response;
+            response = std::move(value);
             return response.c_str();
         }
 
         static void dispatch(FalconEvent *handle, void *userData) {
             detail::guarded("A custom event handler threw an exception", [&] {
+                auto callback = static_cast<detail::Callback<CustomHandler> *>(userData)->shared_from_this();
                 CustomEvent event(handle);
-                (*static_cast<CustomHandler *>(userData))(event);
+                callback->mHandler(event);
             });
         }
     };

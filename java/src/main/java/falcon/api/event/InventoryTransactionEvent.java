@@ -43,4 +43,13 @@ public final class InventoryTransactionEvent extends Event {
     public int destinationSlot() {
         return api().eventDestinationSlot(mHandle);
     }
+
+    /**
+     * JSON [[action, source container, source slot, destination container, destination slot, count], ...].
+     * The first event of a multi-action request carries the list. Later events carry []. A single action carries
+     * an empty string.
+     */
+    public String actions() {
+        return eventData();
+    }
 }

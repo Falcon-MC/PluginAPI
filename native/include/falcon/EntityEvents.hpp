@@ -111,6 +111,14 @@ namespace falcon {
         Entity entity() const {
             return Entity(detail::api().eventEntity(mHandle));
         }
+
+        /** The entity that dealt the fatal damage, when known. */
+        std::optional<Entity> attacker() const {
+            FalconEntity *source = detail::api().eventAttacker(mHandle);
+            if (source == nullptr)
+                return std::nullopt;
+            return Entity(source);
+        }
     };
 
     class EntitySpawnEvent : public Event {
@@ -310,7 +318,7 @@ namespace falcon {
             detail::api().eventSetTo(mHandle, position.raw());
         }
 
-        /** The destination level when the teleport changes level; empty within the same level. */
+        /** The destination level, if the teleport source supplies one. */
         std::optional<Level> level() const {
             FalconLevel *destination = detail::api().eventLevel(mHandle);
             if (destination == nullptr)

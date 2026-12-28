@@ -16,6 +16,11 @@ public final class PlayerPreLoginEvent extends Event {
         return eventPlayer();
     }
 
+    /** The client port. */
+    public int port() {
+        return (int) eventAmount();
+    }
+
     public String kickMessage() {
         return eventMessage();
     }

@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace falcon {
     class InventoryOpenEvent : public Event {
@@ -93,6 +94,13 @@ namespace falcon {
         int32_t destinationSlot() const {
             return detail::api().eventDestinationSlot(mHandle);
         }
+
+        /** JSON [[action, source container, source slot, destination container, destination slot, count], ...].
+         * The first event of a multi-action request carries the list. Later events carry []. A single action carries
+         * an empty string. */
+        std::string actions() const {
+            return detail::text(detail::api().eventData(mHandle));
+        }
     };
 
     class CraftItemEvent : public Event {
@@ -111,6 +119,25 @@ namespace falcon {
 
         uint32_t times() const {
             return (uint32_t) detail::api().eventAmount(mHandle);
+        }
+
+        int32_t recipeId() const {
+            return static_cast<int32_t>(detail::api().eventPreviousAmount(mHandle));
+        }
+
+        /** Input stacks borrowed for the duration of the event. */
+        std::vector<Item> inputs() const {
+            const uint32_t count = detail::api().eventDropCount(mHandle);
+            std::vector<Item> items;
+            items.reserve(count);
+            for (uint32_t index = 0; index < count; ++index)
+                items.push_back(Item::borrow(detail::api().eventDropAt(mHandle, index)));
+            return items;
+        }
+
+        /** JSON [grid width, recipe width (0 for shapeless), [[slot, count per repetition], ...]]. */
+        std::string grid() const {
+            return detail::text(detail::api().eventData(mHandle));
         }
     };
 
@@ -184,6 +211,19 @@ namespace falcon {
 
         int32_t levelCost() const {
             return (int32_t) detail::api().eventAmount(mHandle);
+        }
+
+        /** The proposed item for inspection during the event. */
+        Item result() const {
+            return Item::borrow(detail::api().eventResult(mHandle));
+        }
+
+        void setResult(const Item &result) const {
+            detail::api().eventSetResult(mHandle, result.handle());
+        }
+
+        int32_t requiredLevel() const {
+            return static_cast<int32_t>(detail::api().eventPreviousAmount(mHandle));
         }
     };
 

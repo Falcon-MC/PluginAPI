@@ -20,7 +20,7 @@ public final class PlayerChangeSkinEvent extends Event {
         return eventData();
     }
 
-    /** Changes the proposed skin; a skin the server cannot read refuses the change. */
+    /** Accepts a proposed skin or the pair returned by skins(). An invalid proposal refuses the change. */
     public void setSkins(String json) {
         eventSetData(json);
     }

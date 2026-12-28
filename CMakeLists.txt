@@ -34,6 +34,16 @@ endif ()
 
 option(FALCON_PLUGIN_API_BUILD_EXAMPLES "Build the example plugins" ${FALCON_PLUGIN_API_TOP_LEVEL})
 
+if (FALCON_PLUGIN_API_TOP_LEVEL)
+    include(CTest)
+    if (BUILD_TESTING)
+        find_package(Threads REQUIRED)
+        add_executable(FalconEventCallbacks native/tests/EventCallbacks.cpp)
+        target_link_libraries(FalconEventCallbacks PRIVATE Falcon::PluginAPI Threads::Threads)
+        add_test(NAME event-callbacks COMMAND FalconEventCallbacks)
+    endif ()
+endif ()
+
 if (FALCON_PLUGIN_API_BUILD_EXAMPLES)
     add_subdirectory(examples/native/HelloPlugin)
     add_subdirectory(examples/native/KitPlugin)

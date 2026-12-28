@@ -36,6 +36,8 @@ public final class Loader {
 
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
+        MemorySegment token = MemorySegment.NULL;
+        boolean loaded = false;
         try {
             URL jar = Path.of(jarPath).toUri().toURL();
             PluginClassLoader classLoader = new PluginClassLoader(context.name(), jar, Loader.class.getClassLoader(),
@@ -45,8 +47,10 @@ public final class Loader {
 
             Plugin instance = instantiate(context, classLoader, mainClass);
             context.attach(classLoader, instance);
-            fillCallbacks(callbacks, context);
+            token = Upcalls.register(context);
+            fillCallbacks(callbacks, token);
             LOADERS.put(key(context.name()), classLoader);
+            loaded = true;
             return true;
         } catch (InvocationTargetException exception) {
             Throwable cause = exception.getCause() == null ? exception : exception.getCause();
@@ -60,6 +64,10 @@ public final class Loader {
             return false;
         } finally {
             thread.setContextClassLoader(previous);
+            if (!loaded) {
+                Upcalls.release(token, PluginContext.class);
+                context.releaseEventCallbacks();
+            }
         }
     }
 
@@ -114,13 +122,13 @@ public final class Loader {
         }
     }
 
-    private static void fillCallbacks(long address, PluginContext context) {
+    private static void fillCallbacks(long address, MemorySegment token) {
         MemorySegment callbacks = MemorySegment.ofAddress(address)
                 .reinterpret(FalconAbi.PluginCallbacks.LAYOUT.byteSize());
         callbacks.set(ValueLayout.ADDRESS, FalconAbi.PluginCallbacks.ON_LOAD, ON_LOAD);
         callbacks.set(ValueLayout.ADDRESS, FalconAbi.PluginCallbacks.ON_ENABLE, ON_ENABLE);
         callbacks.set(ValueLayout.ADDRESS, FalconAbi.PluginCallbacks.ON_DISABLE, ON_DISABLE);
-        callbacks.set(ValueLayout.ADDRESS, FalconAbi.PluginCallbacks.USER_DATA, Upcalls.register(context));
+        callbacks.set(ValueLayout.ADDRESS, FalconAbi.PluginCallbacks.USER_DATA, token);
     }
 
     private static String key(String name) {
@@ -131,7 +139,7 @@ public final class Loader {
         try {
             PluginContext context = Upcalls.target(userData, PluginContext.class);
             if (context != null) {
-                context.guard("onLoad threw an exception", () -> context.plugin().onLoad());
+                context.onLoad();
             }
         } catch (Throwable ignored) {
         }
@@ -140,7 +148,7 @@ public final class Loader {
     private static int onEnable(MemorySegment userData) {
         try {
             PluginContext context = Upcalls.target(userData, PluginContext.class);
-            if (context == null) {
+            if (context == null || !context.loaded()) {
                 return 0;
             }
             return context.test("onEnable threw an exception", () -> context.plugin().onEnable()) ? 1 : 0;
@@ -152,10 +160,27 @@ public final class Loader {
     private static void onDisable(MemorySegment userData) {
         try {
             PluginContext context = Upcalls.target(userData, PluginContext.class);
-            if (context != null) {
+            if (context != null && context.loaded()) {
                 context.guard("onDisable threw an exception", () -> context.plugin().onDisable());
             }
         } catch (Throwable ignored) {
+        } finally {
+            release(userData.address());
+        }
+    }
+
+    // Called after native teardown when the plugin was skipped before reaching onDisable.
+    public static boolean release(long userData) {
+        try {
+            PluginContext context = Upcalls.release(MemorySegment.ofAddress(userData), PluginContext.class);
+            if (context == null) {
+                return false;
+            }
+            context.releaseEventCallbacks();
+            LOADERS.remove(key(context.name()), context.classLoader());
+            return true;
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 }

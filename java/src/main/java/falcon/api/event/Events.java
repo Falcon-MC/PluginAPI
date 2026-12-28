@@ -7,9 +7,7 @@ import falcon.api.internal.Upcalls;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
-import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class Events {
@@ -17,7 +15,6 @@ public final class Events {
             Upcalls.stub(MethodHandles.lookup(), "dispatch", FalconAbi.EVENT_HANDLER);
 
     private final PluginContext mContext;
-    private final Map<Long, MemorySegment> mSubscriptions = new ConcurrentHashMap<>();
 
     public Events(PluginContext context) {
         mContext = context;
@@ -39,28 +36,14 @@ public final class Events {
             throw new IllegalArgumentException("Subscribe to custom events with services().on(name, handler)");
         }
         EventType<T> eventType = EventType.of(type);
-        MemorySegment userData = Upcalls.register(new Subscription<>(mContext, eventType, handler));
-        long id = Interop.api().subscribe(mContext.handle(), eventType.id(), priority.value(), ignoreCancelled ? 1 : 0,
-                DISPATCH, userData);
-        return remember(id, userData);
+        return mContext.subscribe(new Subscription<>(mContext, eventType, handler),
+                token -> Interop.api().subscribe(mContext.handle(), eventType.id(), priority.value(),
+                        ignoreCancelled ? 1 : 0, DISPATCH, token));
     }
 
-    /** Ends a subscription of this plugin; subscriptions made with services().on end with services().off. */
+    /** Ends a standard or custom event subscription of this plugin on the server thread. */
     public void off(long subscription) {
-        Interop.api().unsubscribe(subscription);
-        MemorySegment userData = mSubscriptions.remove(subscription);
-        if (userData != null) {
-            Upcalls.release(userData, Subscription.class);
-        }
-    }
-
-    private long remember(long id, MemorySegment userData) {
-        if (id == 0) {
-            Upcalls.release(userData, Subscription.class);
-            return 0;
-        }
-        mSubscriptions.put(id, userData);
-        return id;
+        mContext.unsubscribe(subscription);
     }
 
     private static void dispatch(MemorySegment event, MemorySegment userData) {

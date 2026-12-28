@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 namespace falcon::detail {
     inline const FalconServerApi *gApi = nullptr;
     inline FalconPlugin *gPlugin = nullptr;
+    inline std::thread::id gServerThread;
 
     inline const FalconServerApi &api() {
         return *gApi;
@@ -79,7 +81,42 @@ namespace falcon::detail {
     inline std::unordered_map<uint64_t, std::shared_ptr<void>> gTasks;
     inline std::unordered_map<std::string, std::shared_ptr<void>> gServices;
 
-    // freed a tick later: an event being dispatched still calls the handlers of its snapshot
+    // pin a running callback even if it removes or replaces its own registration
+    template<typename Handler>
+    struct Callback : std::enable_shared_from_this<Callback<Handler>> {
+        explicit Callback(Handler handler) : mHandler(std::move(handler)) {}
+
+        Handler mHandler;
+    };
+
+    inline bool onServerThread(const char *message) {
+        if (std::this_thread::get_id() == gServerThread)
+            return true;
+        if (gApi != nullptr && gPlugin != nullptr)
+            gApi->log(gPlugin, FALCON_LOG_WARNING, message);
+        return false;
+    }
+
+    inline uint64_t rememberSubscription(uint64_t id, const std::shared_ptr<void> &handler) {
+        if (id == 0)
+            return 0;
+        try {
+            gSubscriptions.emplace(id, handler);
+        } catch (...) {
+            api().unsubscribe(id);
+            throw;
+        }
+        return id;
+    }
+
+    inline void unsubscribe(uint64_t id) {
+        if (!onServerThread("unsubscribe must run on the server thread") || gSubscriptions.count(id) == 0)
+            return;
+        api().unsubscribe(id);
+        auto removed = gSubscriptions.extract(id);
+    }
+
+    // deferred removal for scheduled callbacks
     inline void releaseLater(std::shared_ptr<void> handler) {
         if (handler == nullptr || gApi == nullptr)
             return;

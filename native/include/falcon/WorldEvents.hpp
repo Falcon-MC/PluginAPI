@@ -480,7 +480,7 @@ namespace falcon {
         }
     };
 
-    /** A player took a result out of an anvil; not cancellable. The amount is the levels it cost. */
+    /** A player is about to take an anvil result. The level cost can be changed before it is charged. */
     class AnvilUseEvent : public Event {
     public:
         static constexpr FalconEventType TYPE = FALCON_EVENT_ANVIL_USE;
@@ -499,6 +499,7 @@ namespace falcon {
             return detail::api().eventAmount(mHandle);
         }
 
+        /** Sets the level cost to a non-negative whole number. */
         void setLevels(double value) const {
             detail::api().eventSetAmount(mHandle, value);
         }

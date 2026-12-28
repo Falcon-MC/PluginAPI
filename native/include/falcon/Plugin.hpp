@@ -122,14 +122,26 @@ namespace falcon {
 
     namespace detail {
         inline std::unique_ptr<Plugin> gInstance;
+        inline bool gLoadSucceeded = false;
+
+        inline void clearEventCallbacks() {
+            decltype(gSubscriptions) subscriptions;
+            decltype(gServices) services;
+            subscriptions.swap(gSubscriptions);
+            services.swap(gServices);
+        }
 
         inline void onLoad(void *) {
+            gLoadSucceeded = false;
             guarded("onLoad threw an exception", [] {
                 gInstance->onLoad();
+                gLoadSucceeded = true;
             });
         }
 
         inline int onEnable(void *) {
+            if (!gLoadSucceeded)
+                return 0;
             int result = 0;
             guarded("onEnable threw an exception", [&] {
                 result = gInstance->onEnable() ? 1 : 0;
@@ -138,9 +150,12 @@ namespace falcon {
         }
 
         inline void onDisable(void *) {
-            guarded("onDisable threw an exception", [] {
-                gInstance->onDisable();
-            });
+            if (gLoadSucceeded) {
+                guarded("onDisable threw an exception", [] {
+                    gInstance->onDisable();
+                });
+            }
+            clearEventCallbacks();
         }
 
         template<typename T>
@@ -172,15 +187,18 @@ namespace falcon {
 
             gApi = api;
             gPlugin = plugin;
+            gServerThread = std::this_thread::get_id();
             try {
                 gInstance = std::make_unique<T>();
             } catch (const std::exception &error) {
                 char message[1024];
                 std::snprintf(message, sizeof(message), "The plugin constructor threw an exception: %s", error.what());
                 reportException(message);
+                clearEventCallbacks();
                 return 0;
             } catch (...) {
                 reportException("The plugin constructor threw an unknown exception");
+                clearEventCallbacks();
                 return 0;
             }
 

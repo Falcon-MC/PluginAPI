@@ -2,6 +2,7 @@
 
 #include "Command/Command.h"
 #include "Command/CommandMap.h"
+#include "Core/Debug/BedrockLog.h"
 #include "Core/Event/EventBus.h"
 #include "Network/Handler/ServerNetworkHandler.h"
 #include "Plugin/InternalPluginBuild.h"
@@ -11,6 +12,7 @@
 #include <falcon/falcon_api.h>
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <string>
@@ -22,6 +24,9 @@ namespace falcon::internal {
     namespace detail {
         template<typename T>
         int entry(ServerNetworkHandler &server, LoadedPlugin &plugin, FalconPluginCallbacks *callbacks);
+
+        inline int onEnable(void *userData);
+        inline void onDisable(void *userData);
     }
 
     class Plugin {
@@ -76,34 +81,54 @@ namespace falcon::internal {
 
         template<typename T>
         void subscribe(EventSignal<T> &signal, typename EventSignal<T>::Handler handler) {
-            const uint32_t id = signal.subscribe(std::move(handler));
-            mSubscriptions.push_back([&signal, id]() {
-                signal.unsubscribe(id);
+            const uint32_t id = signal.subscribe([this, handler = std::move(handler)](T &event) {
+                try {
+                    handler(event);
+                } catch (const std::exception &exception) {
+                    LOG_ERROR(LogAreaID::Server, "[%s] An event handler threw an exception: %s",
+                              getName().c_str(), exception.what());
+                } catch (...) {
+                    LOG_ERROR(LogAreaID::Server, "[%s] An event handler threw an exception", getName().c_str());
+                }
             });
+            try {
+                mSubscriptions.push_back([&signal, id]() { signal.unsubscribe(id); });
+            } catch (...) {
+                signal.unsubscribe(id);
+                throw;
+            }
         }
 
         void unsubscribeAll() {
-            for (const std::function<void()> &unsubscribe: mSubscriptions)
+            std::vector<std::function<void()>> subscriptions;
+            subscriptions.swap(mSubscriptions);
+            for (const std::function<void()> &unsubscribe: subscriptions)
                 unsubscribe();
-
-            mSubscriptions.clear();
         }
 
     private:
         template<typename T>
         friend int detail::entry(ServerNetworkHandler &server, LoadedPlugin &plugin,
                                  FalconPluginCallbacks *callbacks);
+        friend int detail::onEnable(void *userData);
+        friend void detail::onDisable(void *userData);
 
         ServerNetworkHandler *mServer = nullptr;
         LoadedPlugin *mPlugin = nullptr;
         std::vector<std::function<void()>> mSubscriptions;
+        bool mEnableAttempted = false;
     };
 
     namespace detail {
         inline void onLoad(void *userData) {
             Plugin &plugin = *static_cast<Plugin *>(userData);
             const PluginRegistrationScope scope(&plugin.getLoadedPlugin(), true);
-            plugin.onLoad();
+            try {
+                plugin.onLoad();
+            } catch (...) {
+                plugin.unsubscribeAll();
+                throw;
+            }
         }
 
         inline int onEnable(void *userData) {
@@ -111,6 +136,7 @@ namespace falcon::internal {
             const PluginRegistrationScope scope(&plugin.getLoadedPlugin(), true);
 
             bool enabled = false;
+            plugin.mEnableAttempted = true;
             try {
                 enabled = plugin.onEnable();
             } catch (...) {
@@ -127,7 +153,8 @@ namespace falcon::internal {
             Plugin &plugin = *static_cast<Plugin *>(userData);
 
             try {
-                plugin.onDisable();
+                if (plugin.mEnableAttempted)
+                    plugin.onDisable();
             } catch (...) {
                 plugin.unsubscribeAll();
                 throw;

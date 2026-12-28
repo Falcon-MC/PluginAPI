@@ -22,4 +22,17 @@ public final class ItemEnchantEvent extends Event {
     public int levelCost() {
         return (int) eventAmount();
     }
+
+    /** The proposed item for inspection during the event. */
+    public Item result() {
+        return eventResult();
+    }
+
+    public void setResult(Item result) {
+        eventSetResult(result);
+    }
+
+    public int requiredLevel() {
+        return (int) eventPreviousAmount();
+    }
 }

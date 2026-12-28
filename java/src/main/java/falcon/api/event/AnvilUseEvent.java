@@ -7,7 +7,7 @@ import falcon.api.internal.PluginContext;
 import java.lang.foreign.MemorySegment;
 
 /**
- * A player took a result out of an anvil; not cancellable. The amount is the levels it cost.
+ * A player is about to take an anvil result. The level cost can be changed before it is charged.
  */
 public final class AnvilUseEvent extends Event {
     AnvilUseEvent(PluginContext context, MemorySegment handle) {
@@ -26,6 +26,7 @@ public final class AnvilUseEvent extends Event {
         return eventAmount();
     }
 
+    /** Sets the level cost to a non-negative whole number. */
     public void setLevels(double value) {
         eventSetAmount(value);
     }
