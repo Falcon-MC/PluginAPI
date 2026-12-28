@@ -37,7 +37,7 @@ jobs:
             os: windows-2022
             cxx: g++
           - name: macos-clang
-            os: macos-14
+            os: macos-15
             cxx: clang++
 
     steps:
@@ -70,7 +70,7 @@ jobs:
           - name: windows
             os: windows-2022
           - name: macos
-            os: macos-14
+            os: macos-15
 
     steps:
       - uses: actions/checkout@v7
