@@ -1,0 +1,12 @@
+{
+  "name": "KitPlugin",
+  "version": "1.0.0",
+  "api-version": "1.1.7",
+  "main": "KitPlugin",
+  "runtime": "native",
+  "authors": ["Falcon-MC"],
+  "description": "Adds a /kit command written as branches, with an attribute and a parameter type of its own",
+  "depend": [],
+  "softdepend": [],
+  "loadbefore": []
+}

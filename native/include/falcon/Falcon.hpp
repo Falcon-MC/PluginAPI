@@ -4,6 +4,7 @@
 #include "falcon/BlockEvents.hpp"
 #include "falcon/BlockPos.hpp"
 #include "falcon/Channels.hpp"
+#include "falcon/CommandBranches.hpp"
 #include "falcon/Commands.hpp"
 #include "falcon/Config.hpp"
 #include "falcon/Container.hpp"

@@ -13,7 +13,7 @@ wit-bindgen c "$WIT" --out-dir build
 
 # The server instantiates the core module wit-bindgen targets, not a component: no `wasm-tools component new`.
 "$CLANG" --target=wasm32-wasip1 --sysroot="$WASI_SYSROOT" -mexec-model=reactor -O2 -Ibuild -I"$WIT/c" \
-    -o build/HelloWasm.wasm HelloWasm.c "$WIT/c/falcon_wasm.c" build/falcon_plugin.c \
-    build/falcon_plugin_component_type.o
+    -o build/HelloWasm.wasm HelloWasm.c "$WIT/c/falcon_wasm.c" "$WIT/c/falcon_branches.c" \
+    build/falcon_plugin.c build/falcon_plugin_component_type.o
 
 echo "Built build/HelloWasm.wasm"

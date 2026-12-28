@@ -37,6 +37,11 @@ public final class CommandContext {
         return mArguments;
     }
 
+    /** From that argument to the end of the line, spaces and quotes as typed; empty without that argument. */
+    public String rest(int first) {
+        return Interop.string(Interop.api().senderArgumentText(mSender, first));
+    }
+
     public boolean hasPermission(String node) {
         try (Arena arena = Arena.ofConfined()) {
             return Interop.api().senderHasPermission(mSender, Interop.text(arena, node)) != 0;

@@ -40,6 +40,18 @@ namespace falcon {
             return detail::api().senderHasPermission(mSender, node.c_str()) != 0;
         }
 
+        /** From that argument to the end of the line, as typed; its words with one space between on an older server. */
+        std::string rest(std::size_t first) const {
+            if (first < mArguments.size() && detail::offers(&FalconServerApi::senderArgumentText)) {
+                if (const char *typed = detail::api().senderArgumentText(mSender, static_cast<uint32_t>(first)))
+                    return typed;
+            }
+            std::string joined;
+            for (std::size_t index = first; index < mArguments.size(); ++index)
+                joined += (index == first ? "" : " ") + mArguments[index];
+            return joined;
+        }
+
         void reply(const std::string &message) const {
             detail::api().senderSendMessage(mSender, message.c_str());
         }
@@ -116,6 +128,15 @@ namespace falcon {
             }
             return detail::api().commandAddOverload(detail::plugin(), command.c_str(), raw.data(),
                                                     static_cast<uint32_t>(raw.size())) != 0;
+        }
+
+        /**
+         * The node a sender needs for a command of this plugin, or for its overload of that index: without it the
+         * client is not shown it and the server refuses the line. False on a server older than API 1.1.7.
+         */
+        bool setPermission(const std::string &command, const std::string &node, int32_t overload = -1) const {
+            return detail::offers(&FalconServerApi::commandSetPermission)
+                   && detail::api().commandSetPermission(detail::plugin(), command.c_str(), overload, node.c_str()) != 0;
         }
 
         /** Sets the other names a command of this plugin answers to, in place of the ones set before. */

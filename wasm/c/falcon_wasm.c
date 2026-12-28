@@ -8,9 +8,15 @@ struct subscription {
     falcon_event_handler handler;
 };
 
+struct command {
+    falcon_command_handler handler;
+    falcon_command_data_handler dataHandler;
+    void *data;
+};
+
 static struct subscription *subscriptions;
 static uint32_t subscriptionCount;
-static falcon_command_handler *commands;
+static struct command *commands;
 static uint32_t commandCount;
 static falcon_task_handler *tasks;
 static uint32_t taskCount;
@@ -61,7 +67,8 @@ bool falcon_on(uint32_t event, falcon_event_handler handler) {
     return true;
 }
 
-bool falcon_command(const char *name, const char *description, falcon_command_handler handler) {
+static bool addCommand(const char *name, const char *description, falcon_plugin_types_command_permission_t level,
+                       struct command command) {
     if (!grow((void **) &commands, commandCount, sizeof(*commands)))
         return false;
 
@@ -69,13 +76,31 @@ bool falcon_command(const char *name, const char *description, falcon_command_ha
     falcon_plugin_string_set(&descriptor.name, name);
     falcon_plugin_string_set(&descriptor.description, description);
     falcon_plugin_string_set(&descriptor.usage, "");
-    descriptor.permission = FALCON_PLUGIN_TYPES_COMMAND_PERMISSION_ANY;
+    descriptor.permission = level;
     descriptor.handler = commandCount;
     if (!falcon_plugin_commands_register_command(&descriptor))
         return false;
 
-    commands[commandCount++] = handler;
+    commands[commandCount++] = command;
     return true;
+}
+
+bool falcon_command(const char *name, const char *description, falcon_command_handler handler) {
+    return addCommand(name, description, FALCON_PLUGIN_TYPES_COMMAND_PERMISSION_ANY,
+                      (struct command){handler, NULL, NULL});
+}
+
+bool falcon_command_with(const char *name, const char *description, falcon_plugin_types_command_permission_t level,
+                         falcon_command_data_handler handler, void *data) {
+    return addCommand(name, description, level, (struct command){NULL, handler, data});
+}
+
+bool falcon_command_permission(const char *name, const char *node) {
+    falcon_plugin_string_t command;
+    falcon_plugin_string_t permission;
+    falcon_plugin_string_set(&command, name);
+    falcon_plugin_string_set(&permission, node);
+    return falcon_plugin_commands_command_set_permission(&command, -1, &permission);
 }
 
 void falcon_reply(const char *message) {
@@ -161,8 +186,12 @@ bool exports_falcon_plugin_plugin_on_command(uint32_t handler, falcon_plugin_lis
         }
     }
 
-    if (copied && handler < commandCount)
-        handled = commands[handler]((int) count, argv);
+    if (copied && handler < commandCount) {
+        // a copy: the handler may register a command, which moves the array
+        const struct command command = commands[handler];
+        handled = command.handler != NULL ? command.handler((int) count, argv)
+                                          : command.dataHandler(command.data, (int) count, argv);
+    }
 
     for (size_t index = 0; argv != NULL && index < count; index++)
         free((char *) argv[index]);

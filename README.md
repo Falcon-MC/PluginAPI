@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.6-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.7-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -89,7 +89,7 @@ include(FetchContent)
 FetchContent_Declare(
     falcon_plugin_api
     GIT_REPOSITORY https://github.com/Falcon-MC/PluginAPI.git
-    GIT_TAG V1.1.6
+    GIT_TAG V1.1.7
 )
 FetchContent_MakeAvailable(falcon_plugin_api)
 
@@ -118,7 +118,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.6",
+  "api-version": "1.1.7",
   "main": "MyPlugin"
 }
 ```
@@ -316,6 +316,67 @@ commands().addOverload("warp", {{"name", falcon::CommandParamType::Enum, false, 
 
 commands().execute("time set day");
 player.executeCommand("me waves");
+```
+
+A command can also be written as the player types it, one function per branch. A word is typed as it is,
+`<name: type>` is a parameter and `[name: type]` one that may be left out. The line is checked and its arguments are
+converted before the function runs:
+
+```cpp
+class KitCommand : public falcon::LabelledCommand<KitCommand> {
+public:
+    explicit KitCommand(const falcon::Plugin &plugin)
+            : LabelledCommand(plugin, "kit", "Gives kits", falcon::CommandPermission::Any) {}
+
+    FALCON_COMMAND(give, "<targets: target> give <kit: starter|builder> [amount: int]")
+    bool give(falcon::CommandContext &context, const std::vector<falcon::Player> &targets, const std::string &kit,
+              std::optional<int32_t> amount);
+
+    // hidden from the players without the node, and refused to them
+    FALCON_COMMAND(ban, "<targets: target> ban [reason: message]", falcon::Permission{"kit.ban"})
+    bool ban(falcon::CommandContext &context, const std::vector<falcon::Player> &targets,
+             const std::optional<std::string> &reason);
+};
+
+// without a class
+falcon::BranchedCommand(plugin, "coin", "Flips a coin", falcon::Permission{"coin.use"})
+        .branch("bet <side: heads|tails>", [](falcon::CommandContext &context, const std::string &side) {
+            context.reply("You bet on " + side);
+            return true;
+        });
+```
+
+| Type | C++ | Java | C (Wasm) |
+| --- | --- | --- | --- |
+| `int` | `int32_t`, `int64_t` | `int`, `long` | `falcon_arg_int` |
+| `float` | `float`, `double` | `float`, `double` | `falcon_arg_float` |
+| `bool` | `bool` | `boolean` | `falcon_arg_bool` |
+| `string`, `message` (the rest of the line), `a\|b\|c` | `std::string` | `String` | `falcon_arg_text` |
+| `target` (a name, `@s` or `@a`) | `std::vector<falcon::Player>` | `List<Player>` | `falcon_arg_players` |
+| `item` | `falcon::Item` | `Item` | `falcon_arg_item` |
+| `block_pos` | `falcon::BlockPos` | `BlockPos` | `falcon_arg_block_pos` |
+
+An optional parameter is a `std::optional` or an `Optional`. A plugin adds its own types, and attributes that are asked
+before a branch runs, such as a cooldown: `examples/native/KitPlugin` has one of each. The client shows a type of a
+plugin as one of the game's or as a list of choices. The text is checked while compiling in C++20, when the command is
+registered otherwise.
+
+Java writes the branches as annotations, and `commands().create(...)` as a builder:
+
+```java
+commands().addType(Duration.class, "duration", CommandParamType.STRING, input -> readDuration(input));
+commands().register("kit", "Gives kits", CommandPermission.ANY, new KitCommand());
+
+@Command("<targets: target> add <wait: duration>")
+@Permission("kit.wait")
+boolean addWait(CommandContext context, List<Player> targets, Duration wait) { ... }
+```
+
+C plugins add `falcon_branches.c` to their build and read the arguments by name:
+
+```c
+falcon_branched("kit", "Gives kits", FALCON_PLUGIN_TYPES_COMMAND_PERMISSION_ANY);
+falcon_branch_permission(falcon_branch("kit", "<targets: target> ban [reason: message]", ban), "kit.ban");
 ```
 
 Recipes are crafting table recipes, shaped or shapeless; players online get the new recipe book at once. A vanilla
@@ -590,7 +651,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.6</version>
+    <version>1.1.7</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -619,7 +680,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.6",
+  "api-version": "1.1.7",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -654,7 +715,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.6`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.7`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

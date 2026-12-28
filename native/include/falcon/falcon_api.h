@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 6
+#define FALCON_API_VERSION_PATCH 7
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1720,6 +1720,14 @@ typedef struct FalconServerApi {
     /* closes the player's screen on that container, opened either way; 0 when there is none or it is closing already.
        The close handler of playerOpenContainer waits for the client's answer */
     int (*playerCloseContainer)(FalconPlayer *player, FalconContainer *container);
+
+    /* The permission node a sender needs for a command of this plugin, or for one of its overloads: overload counts
+       from 0 in the order commandAddOverload added them, -1 is the whole command. Without the node the client is not
+       shown it and the server refuses the line before the handler runs. An empty node takes it off. */
+    int (*commandSetPermission)(FalconPlugin *plugin, const char *command, int32_t overload, const char *node);
+    /* The line of the running command from argument first on, spaces and quotes as typed. NULL without that argument.
+       Only inside a command handler. */
+    const char *(*senderArgumentText)(FalconCommandSender *sender, uint32_t first);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

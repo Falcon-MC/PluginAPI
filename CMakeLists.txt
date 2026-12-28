@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(FalconPluginAPI VERSION 1.1.6 LANGUAGES CXX)
+project(FalconPluginAPI VERSION 1.1.7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +36,7 @@ option(FALCON_PLUGIN_API_BUILD_EXAMPLES "Build the example plugins" ${FALCON_PLU
 
 if (FALCON_PLUGIN_API_BUILD_EXAMPLES)
     add_subdirectory(examples/native/HelloPlugin)
+    add_subdirectory(examples/native/KitPlugin)
 endif ()
 
 option(FALCON_PLUGIN_API_BUILD_INTERNAL_EXAMPLES
