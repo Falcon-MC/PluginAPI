@@ -15,7 +15,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Check that every binding follows falcon_api.h
-        run: python3 tools/check_bindings.py
+        run: |
+          python3 tools/check_bindings.py
+          python3 tools/check_wasm_constants.py
+          python3 tools/test_check_bindings.py
 
   build:
     name: ${{ matrix.name }}

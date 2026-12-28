@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.3-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.4-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -19,7 +19,7 @@
 ## What is this?
 
 The API plugins use to extend [Falcon](https://github.com/Falcon-MC/Falcon). Every language sits on top of
-the same stable C ABI, so the server exposes each feature once and all plugins get it.
+the same stable C ABI. WebAssembly omits `runAsync` because a plugin instance runs on a single thread.
 
 - **`native/`** - the C ABI (`falcon_api.h`) and header-only C++ classes built on top of it
 - **`internal/`** - support for internal plugins, which use the server's own C++ classes
@@ -98,7 +98,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.3",
+  "api-version": "1.1.4",
   "main": "MyPlugin"
 }
 ```
@@ -193,22 +193,34 @@ for (const falcon::Score &score: falcon::Scoreboard::scores("kills"))
 
 #### Personal sidebars
 
-Use `Player.sendScoreboard` on join and whenever the player's information changes. Only that player sees
-the title and lines. Send the full list again to update it, including any lines you want to keep. Falcon
-sends only changed rows while the title stays the same.
+Call `sendScoreboard` to show a title and up to 15 lines to one player. The first line has index 0.
+Use `setScoreboardLine` to change one existing line. Sending the same value again sends no packets.
+To add, remove or reorder lines, send the complete list again.
 
 ```cpp
-player.sendScoreboard("Profile", {"Player: " + player.name(), "Coins: " + std::to_string(coins)});
+player.sendScoreboard("Profile", {"Player: " + player.name(), "Coins: 0"});
+if (player.hasScoreboard())
+    player.setScoreboardLine(1, "Coins: " + std::to_string(coins));
 ```
 
 ```java
-player.sendScoreboard("Profile", List.of("Player: " + player.name(), "Coins: " + coins));
+player.sendScoreboard("Profile", List.of("Player: " + player.name(), "Coins: 0"));
+if (player.hasScoreboard()) {
+    player.setScoreboardLine(1, "Coins: " + coins);
+}
 ```
 
-The C functions are `playerSendScoreboard` and `playerRemoveScoreboard`. WebAssembly exposes
-`player-send-scoreboard` and `player-remove-scoreboard` in `players`. Use a nonempty title and up to 15 lines
-in top-to-bottom order. Each string may contain up to 1024 UTF-8 bytes. Sending returns false for invalid
-input or a player without a spawned client.
+| C++ and Java | C function table | WebAssembly `players` |
+| --- | --- | --- |
+| `sendScoreboard` | `playerSendScoreboard` | `player-send-scoreboard` |
+| `hasScoreboard` | `playerHasScoreboard` | `player-has-scoreboard` |
+| `setScoreboardLine` | `playerSetScoreboardLine` | `player-set-scoreboard-line` |
+| `removeScoreboard` | `playerRemoveScoreboard` | `player-remove-scoreboard` |
+
+Use a nonempty title. Each string may contain up to 1024 UTF-8 bytes without embedded NULs.
+Blank lines are allowed. A line update returns false if the row is missing, the text is invalid,
+the player has no spawned client or your plugin no longer owns the sidebar. `hasScoreboard` checks
+ownership for the calling plugin. You can also use the return value of `setScoreboardLine` directly.
 
 The last plugin to send a sidebar owns it. Calling `player.removeScoreboard()` or disabling that plugin restores the current
 server sidebar, including changes made while it was hidden. Removal returns false if another plugin owns
@@ -544,7 +556,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.3</version>
+    <version>1.1.4</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -573,7 +585,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.3",
+  "api-version": "1.1.4",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -608,7 +620,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.3`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.4`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

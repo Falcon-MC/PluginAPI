@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 3
+#define FALCON_API_VERSION_PATCH 4
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1629,6 +1629,12 @@ typedef struct FalconServerApi {
     int (*playerSendScoreboard)(FalconPlayer *player, const char *title, const char *const *lines, uint32_t count);
     /* Restores the current server sidebar. Returns 0 if this plugin has no sidebar on the player. */
     int (*playerRemoveScoreboard)(FalconPlayer *player);
+
+    /* True only while the calling plugin owns the player's personal sidebar. */
+    int (*playerHasScoreboard)(FalconPlayer *player);
+    /* Replace one existing zero-based row. An identical value succeeds without sending packets.
+       Returns 0 for an invalid index or text, a missing client or a sidebar owned by another plugin. */
+    int (*playerSetScoreboardLine)(FalconPlayer *player, uint32_t index, const char *text);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

@@ -132,6 +132,9 @@ namespace falcon {
 
     class Player {
     public:
+        static constexpr uint32_t SCOREBOARD_MAX_LINES = FALCON_SCOREBOARD_MAX_LINES;
+        static constexpr uint32_t SCOREBOARD_MAX_TEXT_BYTES = FALCON_SCOREBOARD_MAX_TEXT_BYTES;
+
         explicit Player(FalconPlayer *handle) : mHandle(handle) {
         }
 
@@ -315,16 +318,34 @@ namespace falcon {
             detail::api().playerSendTitle(mHandle, title.c_str(), subtitle.c_str());
         }
 
-        /** Shows or updates this player's private sidebar with up to 15 lines in top-to-bottom order. */
+        /**
+         * Shows or replaces the private sidebar in top-to-bottom order. The title must be nonempty.
+         * The title and each line must be UTF-8 without NUL and fit in SCOREBOARD_MAX_TEXT_BYTES.
+         */
         bool sendScoreboard(const std::string &title, const std::vector<std::string> &lines) const {
-            if (lines.size() > FALCON_SCOREBOARD_MAX_LINES)
+            if (lines.size() > SCOREBOARD_MAX_LINES || title.empty() || !validScoreboardText(title))
                 return false;
             std::vector<const char *> values;
             values.reserve(lines.size());
-            for (const std::string &line: lines)
+            for (const std::string &line: lines) {
+                if (!validScoreboardText(line))
+                    return false;
                 values.push_back(line.c_str());
+            }
             return detail::api().playerSendScoreboard(mHandle, title.c_str(), values.data(),
                                                        static_cast<uint32_t>(values.size())) != 0;
+        }
+
+        /** Whether this plugin currently owns the player's private sidebar. */
+        bool hasScoreboard() const {
+            return detail::api().playerHasScoreboard(mHandle) != 0;
+        }
+
+        /** Updates an existing line of this plugin's sidebar, counting from zero at the top. */
+        bool setScoreboardLine(uint32_t index, const std::string &text) const {
+            if (index >= SCOREBOARD_MAX_LINES || !validScoreboardText(text))
+                return false;
+            return detail::api().playerSetScoreboardLine(mHandle, index, text.c_str()) != 0;
         }
 
         /** Restores the current server sidebar if this plugin still owns the player's sidebar. */
@@ -745,6 +766,33 @@ namespace falcon {
         }
 
     private:
+        static bool validScoreboardText(std::string_view text) {
+            if (text.size() > SCOREBOARD_MAX_TEXT_BYTES)
+                return false;
+            for (std::size_t i = 0; i < text.size();) {
+                const auto lead = static_cast<unsigned char>(text[i++]);
+                if (lead == 0)
+                    return false;
+                if (lead < 0x80)
+                    continue;
+                if (lead < 0xc2 || lead > 0xf4)
+                    return false;
+                const std::size_t remaining = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+                if (text.size() - i < remaining)
+                    return false;
+                // Exclude overlong sequences, UTF-16 surrogates and code points above U+10FFFF.
+                const auto second = static_cast<unsigned char>(text[i]);
+                if ((lead == 0xe0 && second < 0xa0) || (lead == 0xed && second >= 0xa0) ||
+                    (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second >= 0x90))
+                    return false;
+                for (std::size_t end = i + remaining; i < end; ++i) {
+                    if ((static_cast<unsigned char>(text[i]) & 0xc0) != 0x80)
+                        return false;
+                }
+            }
+            return true;
+        }
+
         static void closeWindowHandler(FalconPlayer *, uint32_t, void *userData) {
             std::unique_ptr<std::function<void()>> onClose(static_cast<std::function<void()> *>(userData));
             if (*onClose)

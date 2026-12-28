@@ -10,11 +10,17 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
 public final class Player {
+    public static final int SCOREBOARD_MAX_LINES = FalconAbi.SCOREBOARD_MAX_LINES;
+    public static final int SCOREBOARD_MAX_TEXT_BYTES = FalconAbi.SCOREBOARD_MAX_TEXT_BYTES;
+
     private static final MemorySegment WINDOW_CLOSE = Upcalls.stub(MethodHandles.lookup(), "onWindowClose",
             FalconAbi.WINDOW_CLOSE_HANDLER);
     private final PluginContext mContext;
@@ -160,20 +166,58 @@ public final class Player {
         }
     }
 
-    /** Shows or updates this player's private sidebar with up to 15 lines in top-to-bottom order. */
+    /**
+     * Shows or replaces the private sidebar in top-to-bottom order. The title must be nonempty.
+     * The title and each line must be UTF-8 without NUL and fit in SCOREBOARD_MAX_TEXT_BYTES.
+     */
     public boolean sendScoreboard(String title, List<String> lines) {
-        if (lines.size() > FalconAbi.SCOREBOARD_MAX_LINES) {
+        if (lines == null || !validScoreboardText(title) || title.isEmpty()) {
+            return false;
+        }
+        int count = lines.size();
+        if (count > SCOREBOARD_MAX_LINES) {
             return false;
         }
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment values = MemorySegment.NULL;
-            if (!lines.isEmpty()) {
-                values = arena.allocate(ValueLayout.ADDRESS, lines.size());
-                for (int index = 0; index < lines.size(); index++) {
-                    values.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, lines.get(index)));
+            if (count > 0) {
+                values = arena.allocate(ValueLayout.ADDRESS, count);
+                for (int index = 0; index < count; index++) {
+                    String line = lines.get(index);
+                    if (!validScoreboardText(line)) {
+                        return false;
+                    }
+                    values.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, line));
                 }
             }
-            return api().playerSendScoreboard(mHandle, Interop.text(arena, title), values, lines.size()) != 0;
+            return api().playerSendScoreboard(mHandle, Interop.text(arena, title), values, count) != 0;
+        }
+    }
+
+    /** Whether this plugin currently owns the player's private sidebar. */
+    public boolean hasScoreboard() {
+        return api().playerHasScoreboard(mHandle) != 0;
+    }
+
+    /** Updates an existing line of this plugin's sidebar, counting from zero at the top. */
+    public boolean setScoreboardLine(int index, String text) {
+        if (index < 0 || index >= SCOREBOARD_MAX_LINES || !validScoreboardText(text)) {
+            return false;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            return api().playerSetScoreboardLine(mHandle, index, Interop.text(arena, text)) != 0;
+        }
+    }
+
+    private static boolean validScoreboardText(String text) {
+        if (text == null || text.length() > SCOREBOARD_MAX_TEXT_BYTES || text.indexOf('\0') >= 0) {
+            return false;
+        }
+        try {
+            return StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text)).remaining()
+                    <= SCOREBOARD_MAX_TEXT_BYTES;
+        } catch (CharacterCodingException malformed) {
+            return false;
         }
     }
 
