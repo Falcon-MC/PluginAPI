@@ -363,6 +363,7 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_PERMISSION_OPERATOR 1u
 
 #define FALCON_CONTAINER_MAX_SIZE 54u
+#define FALCON_CONTAINER_MAX_TITLE_LENGTH 256u
 #define FALCON_CONTAINER_OPENED 0u
 #define FALCON_CONTAINER_PLAYER_NOT_READY 1u
 #define FALCON_CONTAINER_PLAYER_DEAD 2u
