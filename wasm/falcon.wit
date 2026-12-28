@@ -1,6 +1,6 @@
 /// The Falcon plugin API for WebAssembly plugins.
 ///
-/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.4) and calls it,
+/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.5) and calls it,
 /// so a Wasm plugin reaches exactly what a native plugin reaches. The only C entry without a counterpart is
 /// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread. CI checks
 /// that every other entry of the table has a function here.
@@ -12,7 +12,7 @@
 /// a stale id is simply not found. Levels and items are host-side handles that are checked on every call.
 /// Events and command senders have no handle: `event` and the sender functions of `commands` act on the
 /// event or command being handled and return default values outside a handler.
-package falcon:plugin@1.1.4;
+package falcon:plugin@1.1.5;
 
 interface types {
     /// The runtime id of a player. A player is also an entity, so the same id works with `entities`.
@@ -303,6 +303,10 @@ interface players {
     player-update-boss-bar: func(player: player, bar: u32, title: string, percent: f32, color: u32) -> bool;
     player-remove-boss-bar: func(player: player, bar: u32) -> bool;
     player-food: func(player: player) -> f32;
+    /// Effective chunk streaming radius in chunks, or 0 for an invalid player.
+    player-view-distance: func(player: player) -> s32;
+    player-saturation: func(player: player) -> f32;
+    player-exhaustion: func(player: player) -> f32;
     player-set-food: func(player: player, food: f32);
     player-xp-level: func(player: player) -> s32;
     player-set-xp-level: func(player: player, level: s32);
@@ -423,6 +427,12 @@ interface entities {
     entity-runtime-id: func(entity: entity) -> u64;
     entity-level: func(entity: entity) -> option<level>;
     entity-position: func(entity: entity) -> vec3;
+    /// Squared 3D distance between positions in the same level, or -1 if unavailable.
+    entity-distance-squared: func(entity: entity, other: entity) -> f64;
+    /// Larger horizontal extent of the current collision box in blocks, or 0 if unavailable.
+    entity-width: func(entity: entity) -> f32;
+    /// Height of the current collision box in blocks, or 0 if unavailable.
+    entity-height: func(entity: entity) -> f32;
     entity-rotation: func(entity: entity) -> vec3;
     entity-teleport: func(entity: entity, level: option<borrow<level>>, position: vec3);
     entity-motion: func(entity: entity) -> vec3;
@@ -536,6 +546,12 @@ interface levels {
     level-break-block: func(level: borrow<level>, position: block-pos, drop-items: bool) -> bool;
     level-is-chunk-loaded: func(level: borrow<level>, chunk-x: s32, chunk-z: s32) -> bool;
     level-highest-block-y: func(level: borrow<level>, x: s32, z: s32) -> s32;
+    /// Lowest buildable Y, inclusive.
+    level-min-height: func(level: borrow<level>) -> s32;
+    /// Highest buildable Y, inclusive.
+    level-max-height: func(level: borrow<level>) -> s32;
+    /// Scans layer 0 for a solid block or any non-air block; `none` for an unloaded chunk or no match.
+    level-top-block-y: func(level: borrow<level>, x: s32, z: s32, solid-only: bool) -> option<s32>;
     level-time: func(level: borrow<level>) -> s64;
     level-set-time: func(level: borrow<level>, time: s64);
     level-is-raining: func(level: borrow<level>) -> bool;
@@ -699,6 +715,10 @@ interface items {
 
     item-identifier: func(item: borrow<item>) -> string;
     item-count: func(item: borrow<item>) -> u32;
+    /// Effective server stack limit. Zero for an empty or invalid item.
+    item-max-stack-size: func(item: borrow<item>) -> u32;
+    /// Maximum durability. Zero for an empty, invalid or non-durable item.
+    item-max-durability: func(item: borrow<item>) -> u32;
     item-set-count: func(item: borrow<item>, count: u32);
     item-damage: func(item: borrow<item>) -> s32;
     item-set-damage: func(item: borrow<item>, damage: s32);

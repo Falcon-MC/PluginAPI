@@ -135,6 +135,24 @@ namespace falcon {
             return detail::api().levelHighestBlockY(mHandle, x, z);
         }
 
+        /** Lowest buildable Y, inclusive. */
+        int32_t minHeight() const {
+            return detail::api().levelMinHeight(mHandle);
+        }
+
+        /** Highest buildable Y, inclusive. */
+        int32_t maxHeight() const {
+            return detail::api().levelMaxHeight(mHandle);
+        }
+
+        /** Highest non-air or solid block in layer 0, empty if the chunk is unloaded or has no match. */
+        std::optional<int32_t> topBlockY(int32_t x, int32_t z, bool solidOnly = false) const {
+            int32_t y = 0;
+            if (detail::api().levelTopBlockY(mHandle, x, z, solidOnly ? 1 : 0, &y) == 0)
+                return std::nullopt;
+            return y;
+        }
+
         int64_t time() const {
             return detail::api().levelTime(mHandle);
         }

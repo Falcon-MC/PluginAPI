@@ -90,6 +90,14 @@ namespace falcon {
             return detail::api().itemCount(mHandle);
         }
 
+        uint32_t maxStackSize() const {
+            return detail::api().itemMaxStackSize(mHandle);
+        }
+
+        uint32_t maxDurability() const {
+            return detail::api().itemMaxDurability(mHandle);
+        }
+
         void setCount(uint32_t count) const {
             detail::api().itemSetCount(mHandle, count);
         }

@@ -147,6 +147,14 @@ public final class Item implements AutoCloseable {
         return api().itemCount(mHandle);
     }
 
+    public int maxStackSize() {
+        return api().itemMaxStackSize(mHandle);
+    }
+
+    public int maxDurability() {
+        return api().itemMaxDurability(mHandle);
+    }
+
     public void setCount(int count) {
         api().itemSetCount(mHandle, count);
     }

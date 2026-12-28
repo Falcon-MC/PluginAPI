@@ -11,6 +11,7 @@ import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 public final class Level {
     private final PluginContext mContext;
@@ -77,6 +78,32 @@ public final class Level {
 
     public int highestBlockY(int x, int z) {
         return api().levelHighestBlockY(mHandle, x, z);
+    }
+
+    /** Lowest buildable Y, inclusive. */
+    public int minHeight() {
+        return api().levelMinHeight(mHandle);
+    }
+
+    /** Highest buildable Y, inclusive. */
+    public int maxHeight() {
+        return api().levelMaxHeight(mHandle);
+    }
+
+    /** Highest non-air block in layer 0, empty if the chunk is unloaded or has no match. */
+    public OptionalInt topBlockY(int x, int z) {
+        return topBlockY(x, z, false);
+    }
+
+    /** With solidOnly, skips non-solid blocks when scanning the column. */
+    public OptionalInt topBlockY(int x, int z, boolean solidOnly) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment y = arena.allocate(ValueLayout.JAVA_INT);
+            if (api().levelTopBlockY(mHandle, x, z, solidOnly ? 1 : 0, y) == 0) {
+                return OptionalInt.empty();
+            }
+            return OptionalInt.of(y.get(ValueLayout.JAVA_INT, 0));
+        }
     }
 
     public long time() {

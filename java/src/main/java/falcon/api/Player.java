@@ -424,6 +424,19 @@ public final class Player {
         return api().playerFood(mHandle);
     }
 
+    /** Effective chunk streaming radius in chunks. */
+    public int viewDistance() {
+        return api().playerViewDistance(mHandle);
+    }
+
+    public float saturation() {
+        return api().playerSaturation(mHandle);
+    }
+
+    public float exhaustion() {
+        return api().playerExhaustion(mHandle);
+    }
+
     public void setFood(float food) {
         api().playerSetFood(mHandle, food);
     }

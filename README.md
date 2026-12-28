@@ -11,7 +11,7 @@
 
 <p align="center">
 	<a href="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml"><img src="https://github.com/Falcon-MC/PluginAPI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-	<img src="https://img.shields.io/badge/api-v1.1.4-blue" alt="API">
+	<img src="https://img.shields.io/badge/api-v1.1.5-blue" alt="API">
 	<img src="https://img.shields.io/badge/language-C%2B%2B17%20%7C%20Java%20%7C%20Wasm-00599C" alt="Languages">
 	<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
 </p>
@@ -56,12 +56,32 @@ The server refuses an internal plugin built against another commit, build number
 Rebuild the plugin for every server update. Keep its classes in a namespace so their names never collide
 with the server's.
 
+## New in V1.1.5
+
+The following read-only methods are available in C++, Java, C and WebAssembly.
+In C, prefix the method with the type, as in `playerViewDistance`. Wasm uses `player-view-distance`.
+
+| Type | C++ and Java methods | Result |
+| --- | --- | --- |
+| Player | `viewDistance()`, `saturation()`, `exhaustion()` | Effective view radius in chunks and current hunger attributes |
+| Item | `maxStackSize()`, `maxDurability()` | Limits including custom components. Non-durable items have zero durability. |
+| Level | `minHeight()`, `maxHeight()` | Inclusive build limits for this dimension |
+| Level | `topBlockY(x, z, solidOnly)` | Highest solid or non-air block on layer zero. An empty column or unloaded chunk returns no value. |
+| Entity | `distanceSquared(other)`, `width()`, `height()` | Squared distance in blocks and collision dimensions. Distance is −1 across levels or for an invalid handle. |
+
+For a radius of 10 blocks, check that the squared distance is between 0 and 100 inclusive.
+Terrain queries never load chunks. Check the optional result before using it, since negative heights are valid.
+
 ## Usage
 
 The API is a header-only CMake target named `Falcon::PluginAPI`. `falcon_add_plugin` creates the shared
-library. For a specific server build, copy the PluginAPI `GIT_TAG` from Falcon's top-level `CMakeLists.txt`
-at that build's commit. Replace `main` below with that revision and configure in a fresh build directory.
-The server release number and the PluginAPI version can differ.
+library. Pin the [API tag](https://github.com/Falcon-MC/PluginAPI/tags) your server supports.
+For example, API 1.1.2 uses `GIT_TAG V1.1.2` and `"api-version": "1.1.2"` in `plugin.json`.
+The uppercase V belongs only to the Git tag. The server release number can differ from the API version.
+
+When upgrading, update both values, configure in a fresh build directory and rebuild your plugin.
+Deleting the build folder alone keeps the same pinned version. For an older server build, you can
+also copy the PluginAPI revision from that build's top-level `CMakeLists.txt`.
 
 ```cmake
 include(FetchContent)
@@ -69,7 +89,7 @@ include(FetchContent)
 FetchContent_Declare(
     falcon_plugin_api
     GIT_REPOSITORY https://github.com/Falcon-MC/PluginAPI.git
-    GIT_TAG main
+    GIT_TAG V1.1.5
 )
 FetchContent_MakeAvailable(falcon_plugin_api)
 
@@ -98,7 +118,7 @@ Put the library next to a `plugin.json` in `plugins/<name>/` on the server:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.4",
+  "api-version": "1.1.5",
   "main": "MyPlugin"
 }
 ```
@@ -556,7 +576,7 @@ A Java plugin is a Java 22 jar that depends on `falcon-plugin-api` with the `pro
 <dependency>
     <groupId>io.github.falcon-mc</groupId>
     <artifactId>falcon-plugin-api</artifactId>
-    <version>1.1.4</version>
+    <version>1.1.5</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -585,7 +605,7 @@ full class name and `jar` defaults to `<name>.jar`:
 {
   "name": "MyPlugin",
   "version": "1.0.0",
-  "api-version": "1.1.4",
+  "api-version": "1.1.5",
   "main": "myplugin.MyPlugin",
   "runtime": "java",
   "jar": "MyPlugin.jar"
@@ -620,7 +640,7 @@ callbacks the helper doesn't use are weak so a plugin can define its own.
 }
 ```
 
-- **Versions.** The imports name the package version, `falcon:plugin@1.1.4`. The server accepts modules built for
+- **Versions.** The imports name the package version, `falcon:plugin@1.1.5`. The server accepts modules built for
   1.0.5 and later of the same major version; a newer module fails to link with the names it misses.
 - **Handles.** Players and entities are runtime ids, checked on every call. Levels and items are resources: drop
   them when done. Items an event or a handler gives are only valid during that call.

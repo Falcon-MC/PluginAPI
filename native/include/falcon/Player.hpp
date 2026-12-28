@@ -538,6 +538,19 @@ namespace falcon {
             return detail::api().playerFood(mHandle);
         }
 
+        /** Effective chunk streaming radius in chunks. */
+        int32_t viewDistance() const {
+            return detail::api().playerViewDistance(mHandle);
+        }
+
+        float saturation() const {
+            return detail::api().playerSaturation(mHandle);
+        }
+
+        float exhaustion() const {
+            return detail::api().playerExhaustion(mHandle);
+        }
+
         void setFood(float food) const {
             detail::api().playerSetFood(mHandle, food);
         }

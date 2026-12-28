@@ -16,7 +16,7 @@ extern "C" {
 
 #define FALCON_API_VERSION_MAJOR 1
 #define FALCON_API_VERSION_MINOR 1
-#define FALCON_API_VERSION_PATCH 4
+#define FALCON_API_VERSION_PATCH 5
 #define FALCON_PLUGIN_ENTRY_NAME "falcon_plugin_entry"
 
 /*
@@ -1635,6 +1635,29 @@ typedef struct FalconServerApi {
     /* Replace one existing zero-based row. An identical value succeeds without sending packets.
        Returns 0 for an invalid index or text, a missing client or a sidebar owned by another plugin. */
     int (*playerSetScoreboardLine)(FalconPlayer *player, uint32_t index, const char *text);
+
+    /* Effective chunk streaming radius in chunks, or 0 for an invalid player. */
+    int32_t (*playerViewDistance)(FalconPlayer *player);
+    float (*playerSaturation)(FalconPlayer *player);
+    float (*playerExhaustion)(FalconPlayer *player);
+
+    /* Effective server stack limit, including custom items. Returns 0 for an empty or invalid item. */
+    uint32_t (*itemMaxStackSize)(FalconItem *item);
+    /* Maximum durability, including custom items. Returns 0 for an empty, invalid or non-durable item. */
+    uint32_t (*itemMaxDurability)(FalconItem *item);
+
+    /* Inclusive build limits for the level's dimension. Returns 0 for an invalid level. */
+    int32_t (*levelMinHeight)(FalconLevel *level);
+    int32_t (*levelMaxHeight)(FalconLevel *level);
+    /* Scans layer 0 from the top of the column, for a solid block or any non-air block.
+       Writes y and returns 1 on a match. Returns 0 without writing y if none is found or the chunk is unloaded. */
+    int (*levelTopBlockY)(FalconLevel *level, int32_t x, int32_t z, int solidOnly, int32_t *y);
+
+    /* Squared 3D distance between positions in the same level. Returns -1 for different levels or invalid handles. */
+    double (*entityDistanceSquared)(FalconEntity *entity, FalconEntity *other);
+    /* Current collision dimensions in blocks. Width is the larger horizontal extent. Returns 0 if unavailable. */
+    float (*entityWidth)(FalconEntity *entity);
+    float (*entityHeight)(FalconEntity *entity);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

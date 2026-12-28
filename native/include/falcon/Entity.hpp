@@ -63,6 +63,22 @@ namespace falcon {
             return Vec3::from(detail::api().entityPosition(mHandle));
         }
 
+        /** Squared distance in the same level. Returns -1 if unavailable. */
+        double distanceSquared(const Entity &other) const {
+            return detail::offers(&FalconServerApi::entityDistanceSquared)
+                   ? detail::api().entityDistanceSquared(mHandle, other.mHandle) : -1.0;
+        }
+
+        /** Current collision width in blocks, or 0 if unavailable. */
+        float width() const {
+            return detail::offers(&FalconServerApi::entityWidth) ? detail::api().entityWidth(mHandle) : 0.0f;
+        }
+
+        /** Current collision height in blocks, or 0 if unavailable. */
+        float height() const {
+            return detail::offers(&FalconServerApi::entityHeight) ? detail::api().entityHeight(mHandle) : 0.0f;
+        }
+
         Vec3 rotation() const {
             return Vec3::from(detail::api().entityRotation(mHandle));
         }

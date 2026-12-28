@@ -43,6 +43,21 @@ public final class Entity {
         }
     }
 
+    /** Squared distance in the same level. Returns -1 if unavailable. */
+    public double distanceSquared(Entity other) {
+        return other == null ? -1.0 : api().entityDistanceSquared(mHandle, other.mHandle);
+    }
+
+    /** Current collision width in blocks, or 0 if unavailable. */
+    public float width() {
+        return api().entityWidth(mHandle);
+    }
+
+    /** Current collision height in blocks, or 0 if unavailable. */
+    public float height() {
+        return api().entityHeight(mHandle);
+    }
+
     public Vec3 rotation() {
         try (Arena arena = Arena.ofConfined()) {
             return Interop.vec3(api().entityRotation(arena, mHandle));
