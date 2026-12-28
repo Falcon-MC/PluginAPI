@@ -1,6 +1,6 @@
 /// The Falcon plugin API for WebAssembly plugins.
 ///
-/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.6) and calls it,
+/// Every imported function mirrors one entry of the C API table in `falcon_api.h` (API 1.1.7) and calls it,
 /// so a Wasm plugin reaches exactly what a native plugin reaches. The only C entry without a counterpart is
 /// `runAsync`: a plugin instance is not thread safe, so it cannot run on the scheduler's worker thread. CI checks
 /// that every other entry of the table has a function here.
@@ -12,7 +12,7 @@
 /// a stale id is simply not found. Levels and items are host-side handles that are checked on every call.
 /// Events and command senders have no handle: `event` and the sender functions of `commands` act on the
 /// event or command being handled and return default values outside a handler.
-package falcon:plugin@1.1.6;
+package falcon:plugin@1.1.7;
 
 interface types {
     /// The runtime id of a player. A player is also an entity, so the same id works with `entities`.
@@ -960,6 +960,10 @@ interface commands {
     register-command: func(descriptor: command-descriptor) -> bool;
     /// For a command of this plugin; the first overload replaces the default one.
     command-add-overload: func(command: string, parameters: list<command-parameter>) -> bool;
+    /// The permission node a sender needs for a command of this plugin, or for one of its overloads: `overload` counts
+    /// from 0 in the order they were added, -1 is the whole command. Without the node the client is not shown it and
+    /// the server refuses the line. An empty node takes it off.
+    command-set-permission: func(command: string, overload: s32, node: string) -> bool;
     /// The other names a command of this plugin answers to, in place of the ones set before.
     command-set-aliases: func(command: string, aliases: list<string>) -> bool;
     /// Runs a command line, without the slash, as the server console.
@@ -970,6 +974,8 @@ interface commands {
     /// In the sender's language; false for an invalid message.
     sender-send-translated: func(message: list<message-part>) -> bool;
     sender-has-permission: func(node: string) -> bool;
+    /// The line from argument `first` on, spaces and quotes as typed; none without that argument.
+    sender-argument-text: func(first: u32) -> option<string>;
 }
 
 interface scheduler {

@@ -3,6 +3,7 @@ package falcon.examples.hello;
 import falcon.api.Plugin;
 import falcon.examples.hello.commands.GiveDiamondCommand;
 import falcon.examples.hello.commands.JoinsCommand;
+import falcon.examples.hello.commands.KitCommand;
 import falcon.examples.hello.content.ThunderWand;
 import falcon.examples.hello.listeners.BlockBreakListener;
 import falcon.examples.hello.listeners.ChatListener;
@@ -27,6 +28,7 @@ public final class HelloPlugin extends Plugin {
         BlockBreakListener.registerTo(this);
         JoinsCommand.registerTo(this, mJoins);
         GiveDiamondCommand.registerTo(this);
+        KitCommand.registerTo(this);
         AnnouncementTask.start(this);
 
         logger().info("HelloPlugin enabled");

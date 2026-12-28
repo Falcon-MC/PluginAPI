@@ -16,6 +16,8 @@ typedef void (*falcon_event_handler)(void);
 
 typedef bool (*falcon_command_handler)(int argc, const char *const *argv);
 
+typedef bool (*falcon_command_data_handler)(void *data, int argc, const char *const *argv);
+
 typedef void (*falcon_task_handler)(void);
 
 /* implemented by the plugin: false refuses to enable */
@@ -35,8 +37,16 @@ void falcon_broadcast(const char *message);
 /* type: a FALCON_EVENT_* value; false when refused */
 bool falcon_on(uint32_t event, falcon_event_handler handler);
 
-/* false when the name is taken */
+/* a command everyone may run; false when the name is taken */
 bool falcon_command(const char *name, const char *description, falcon_command_handler handler);
+
+/* level: FALCON_PLUGIN_TYPES_COMMAND_PERMISSION_ANY or _OPERATOR; data is handed back to the handler */
+bool falcon_command_with(const char *name, const char *description, falcon_plugin_types_command_permission_t level,
+                         falcon_command_data_handler handler, void *data);
+
+/* the permission node a command of this plugin needs on top of its level: without it the client is not shown the
+   command and the server refuses the line */
+bool falcon_command_permission(const char *name, const char *node);
 
 void falcon_reply(const char *message);
 

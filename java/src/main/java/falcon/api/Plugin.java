@@ -34,7 +34,7 @@ public abstract class Plugin {
         mLogger = new Logger(mContext);
         mServer = new Server(mContext);
         mEvents = new Events(mContext);
-        mCommands = new Commands(mContext);
+        mCommands = new Commands(mContext, mServer);
         mScheduler = new Scheduler(mContext);
         mPermissions = new Permissions(mContext);
         mContent = new Content(mContext);
