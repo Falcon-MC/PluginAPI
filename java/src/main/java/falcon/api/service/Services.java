@@ -48,6 +48,22 @@ public final class Services {
         }
     }
 
+    /**
+     * With proxy-mode on, the server asks this plugin who each player is. No answer refuses the login. False when
+     * another plugin reads them already.
+     */
+    public boolean readProxyLogins(ProxyReader reader) {
+        Objects.requireNonNull(reader, "reader");
+        return provide("falcon:proxy-login", request -> {
+            int line = request.indexOf('\n');
+            if (line < 0) {
+                return "";
+            }
+            ProxyLogin login = new ProxyLogin(request.substring(0, line), request.substring(line + 1));
+            return reader.read(login).map(player -> player.address() + '\n' + player.xuid()).orElse("");
+        });
+    }
+
     public void withdraw(String name) {
         if (!mContext.onServerThread("withdraw")) {
             return;

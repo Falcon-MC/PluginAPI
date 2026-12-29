@@ -38,9 +38,25 @@ namespace falcon {
         std::string data;
     };
 
+    /** A login that came through a proxy of trusted-proxies. */
+    struct ProxyLogin {
+        /** The XUID the proxy signed in the login token, empty without one. */
+        std::string tokenXuid;
+        /** The client data of the login, a JSON object: where the proxy writes who the player is. */
+        std::string clientData;
+    };
+
+    struct ProxyPlayer {
+        /** The player's own, without a port. The server refuses the login when it is not an address. */
+        std::string address;
+        /** Only for an Xbox account the proxy checked, else empty. */
+        std::string xuid;
+    };
+
     class Services {
     public:
         using Handler = std::function<std::string(const std::string &request)>;
+        using ProxyReader = std::function<std::optional<ProxyPlayer>(const ProxyLogin &login)>;
         using CustomHandler = std::function<void(CustomEvent &event)>;
 
         bool provide(const std::string &name, Handler handler) const {
@@ -55,6 +71,20 @@ namespace falcon {
             }
             auto previous = std::exchange(slot->second, std::move(stored));
             return true;
+        }
+
+        /**
+         * With proxy-mode on, the server asks this plugin who each player is. No answer refuses the login. False when
+         * another plugin reads them already.
+         */
+        bool readProxyLogins(ProxyReader reader) const {
+            return provide("falcon:proxy-login", [reader = std::move(reader)](const std::string &request) {
+                const size_t line = request.find('\n');
+                if (line == std::string::npos)
+                    return std::string();
+                const std::optional<ProxyPlayer> player = reader({request.substr(0, line), request.substr(line + 1)});
+                return player ? player->address + '\n' + player->xuid : std::string();
+            });
         }
 
         void withdraw(const std::string &name) const {

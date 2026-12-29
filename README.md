@@ -176,6 +176,26 @@ A service belongs to the plugin that provided it and disappears when that plugin
 fire custom events from the main thread. Custom events are matched by name: subscribe with `services().on(name,
 ...)`; `events().on<CustomEvent>` is refused at compile time in C++ and throws in Java.
 
+### Players behind a proxy
+
+With `proxy-mode` on, players join through a proxy. The server checks that the login comes from one of
+`trusted-proxies`, then asks a plugin who the player is, because every proxy writes the address and the XUID its own
+way. `Player::address` and `Player::xuid`, the bans, the operators and the saves then use the answer:
+
+```cpp
+services().readProxyLogins([](const falcon::ProxyLogin &login) -> std::optional<falcon::ProxyPlayer> {
+    const MyProxyFields fields = parse(login.clientData);
+    if (fields.address.empty())
+        return std::nullopt;
+    return falcon::ProxyPlayer{fields.address, fields.accountChecked ? fields.xuid : ""};
+});
+```
+
+One plugin reads them, and a login without an answer is refused. Give an XUID only when the proxy checked the Xbox
+account, and parse the JSON: a client can write fields of the same name deeper in it. In Java the reader returns an
+`Optional<ProxyPlayer>`. In Wasm, register the service `falcon:proxy-login`: the request is the XUID of the login token
+or an empty line, then the client data; the answer is the address, then the XUID on the next line.
+
 ### Effects, attributes, sounds and particles
 
 Potion effects and attributes work on players and entities alike, through `Entity`. A duration is in ticks,
