@@ -961,6 +961,62 @@ typedef struct FalconGeneratorDescriptor {
     void *userData;
 } FalconGeneratorDescriptor;
 
+/* Where a middleware makes the player wait. LOGIN: the account passed every check of the server and has no resource
+   packs yet. SPAWN: the world is sent and the client still shows its loading screen, before PLAYER_JOIN. PACKET: a
+   packet the server read and has not handled yet. */
+typedef uint32_t FalconMiddlewareStep;
+#define FALCON_MIDDLEWARE_LOGIN 0u
+#define FALCON_MIDDLEWARE_SPAWN 1u
+#define FALCON_MIDDLEWARE_PACKET 2u
+
+/* What the player does when a packet is held, added together */
+#define FALCON_MIDDLEWARE_WHILE_LOADING 1u
+#define FALCON_MIDDLEWARE_WHILE_SPAWNED 2u
+
+/* DROP forgets the packet; at LOGIN and SPAWN it disconnects the player */
+typedef uint32_t FalconMiddlewareResult;
+#define FALCON_MIDDLEWARE_NEXT 0u
+#define FALCON_MIDDLEWARE_DROP 1u
+#define FALCON_MIDDLEWARE_DISCONNECT 2u
+
+/* Valid during the handler only: keep the token, and the player's runtime id */
+typedef struct FalconMiddlewareCall {
+    /* for middlewareSettle, once */
+    uint64_t token;
+    FalconPlayer *player;
+    FalconMiddlewareStep step;
+    /* 0 at LOGIN and SPAWN */
+    uint32_t packetId;
+    /* the bytes after the header; none at LOGIN and SPAWN */
+    const uint8_t *data;
+    uint32_t size;
+} FalconMiddlewareCall;
+
+/* On the server thread. The player waits until middlewareSettle gets the token, in the handler or later. */
+typedef void (*FalconMiddlewareHandler)(const FalconMiddlewareCall *call, void *userData);
+/* Called once, when the middleware is gone and its handler no longer runs */
+typedef void (*FalconMiddlewareRelease)(void *userData);
+
+typedef struct FalconMiddlewareDescriptor {
+    /* for the log */
+    const char *name;
+    FalconMiddlewareStep step;
+    /* for PACKET. Not the packets of the login, of the resource packs and of the terrain, nor PlayerAuthInput and
+       NetworkStackLatency. The client predicts what its inventory packets do: a long wait there shows. */
+    const uint32_t *packets;
+    uint32_t packetCount;
+    /* from LOWEST to MONITOR, then in the order they were registered; the next one runs once this one let go */
+    FalconEventPriority priority;
+    /* a single time for each session, for PACKET */
+    int once;
+    /* FALCON_MIDDLEWARE_WHILE_*, for PACKET; 0 is WHILE_SPAWNED */
+    uint32_t states;
+    FalconMiddlewareHandler handler;
+    /* may be NULL */
+    FalconMiddlewareRelease release;
+    void *userData;
+} FalconMiddlewareDescriptor;
+
 typedef struct FalconServerApi {
     uint32_t size;
     uint32_t versionMajor;
@@ -1795,6 +1851,20 @@ typedef struct FalconServerApi {
        world while no plugin registers it. A NULL or empty seed picks a random one. Returns 0 when a world of that name
        exists, the generator is unknown or fails its first chunk. */
     int (*serverCreateWorld)(const char *name, const char *seed, const char *generator);
+
+    /* Main thread for all of these. Makes every player wait at a step of the join, or one of their packets, until the
+       plugin answers: to load their data without blocking the server. The other packets go on meanwhile; those of the
+       same kind wait behind, 64 at most. Without an answer in 30 seconds, or once the plugin is disabled, the player is
+       disconnected at LOGIN and SPAWN and the packet dropped at PACKET. Returns the middleware, 0 for an invalid
+       descriptor: release is not called then. */
+    uint64_t (*registerMiddleware)(FalconPlugin *plugin, const FalconMiddlewareDescriptor *descriptor);
+    /* the same for one player, until they leave */
+    uint64_t (*playerRegisterMiddleware)(FalconPlugin *plugin, FalconPlayer *player,
+                                         const FalconMiddlewareDescriptor *descriptor);
+    /* 0 for a middleware of another plugin or one already gone. What still waits for it is dropped. */
+    int (*removeMiddleware)(FalconPlugin *plugin, uint64_t middleware);
+    /* reason is what DISCONNECT shows, NULL for none. Returns 0 for a token answered already or whose player left. */
+    int (*middlewareSettle)(FalconPlugin *plugin, uint64_t token, FalconMiddlewareResult result, const char *reason);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

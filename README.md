@@ -468,6 +468,45 @@ if (!falcon::Server::loadWorld("floor"))
 
 `examples/native/IslandsPlugin` is a complete one.
 
+### Middlewares
+
+A middleware makes a player wait while the plugin loads their data, without blocking the server:
+
+```cpp
+falcon::Middleware profile;
+profile.name = "profile";
+profile.step = falcon::MiddlewareStep::Spawn;
+profile.handle = [this](const falcon::MiddlewareContext &context) {
+    // any library, any thread: the answer comes back to the server thread by itself
+    mDatabase.load(context.playerId(), [context](bool found) {
+        found ? context.next() : context.disconnect("Your data could not be loaded");
+    });
+};
+middlewares().add(std::move(profile));
+```
+
+```java
+middlewares().add(Middleware.beforeSpawn("profile", context ->
+        CompletableFuture.supplyAsync(() -> load(context.playerId()), executor)));
+```
+
+- **Steps.** `Login` holds a player whose account passed every check and who has no resource packs yet. `Spawn` holds
+  them on the loading screen: what it loads is there in `PlayerJoinEvent`. `Packet` holds the packets listed in
+  `packets`, which the server handles after.
+- **Order.** From `LOWEST` to `MONITOR`, then as they were added; one starts once the one before let the player go on.
+- **Answers.** `next`, `drop` or `disconnect`, from any thread; in Java the stage completes, or fails with a
+  `MiddlewareRefusal` whose message the player reads. A Wasm plugin exports `on-middleware` and calls
+  `middleware-settle`. An exception drops the packet, and disconnects at `Login` and `Spawn`. So do 30 seconds without
+  an answer and a plugin that is disabled: a check that did not finish never lets anyone in.
+- **Packets.** The other packets of the player go on meanwhile, those of the same kind wait behind, 64 at most. The
+  packets of the login, of the resource packs and of the terrain, `PlayerAuthInput` and `NetworkStackLatency` cannot be
+  held. `once` runs it a single time for each session.
+- **One player.** `add(player, middleware)` lasts until that player leaves.
+- **Threads.** `scheduler().async` has one worker shared by every plugin: a slow query there delays the others. A plugin
+  that waits on a database is better off with threads of its own.
+
+`examples/native/ProfilePlugin` is a complete one.
+
 ### Custom item components
 
 Set `CustomItem.components` to a JSON object with the same keys as the `components` object in a

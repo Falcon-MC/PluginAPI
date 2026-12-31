@@ -2,8 +2,8 @@
 #define FALCON_WASM_H
 
 /* plain callbacks over the wit-bindgen bindings; falcon_plugin.h stays usable for everything not wrapped: the
-   exports this helper does not use (services, custom content, window close, world generators, on-load) are weak, a
-   plugin defines its own to replace them */
+   exports this helper does not use (services, custom content, window close, world generators, middlewares,
+   on-load) are weak, a plugin defines its own to replace them */
 
 #include "falcon_plugin.h"
 
@@ -480,5 +480,14 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 
 #define FALCON_GENERATOR_MAX_BLOCKS 65535u
 #define FALCON_GENERATOR_MAX_BIOMES 256u
+
+#define FALCON_MIDDLEWARE_LOGIN 0u
+#define FALCON_MIDDLEWARE_SPAWN 1u
+#define FALCON_MIDDLEWARE_PACKET 2u
+#define FALCON_MIDDLEWARE_WHILE_LOADING 1u
+#define FALCON_MIDDLEWARE_WHILE_SPAWNED 2u
+#define FALCON_MIDDLEWARE_NEXT 0u
+#define FALCON_MIDDLEWARE_DROP 1u
+#define FALCON_MIDDLEWARE_DISCONNECT 2u
 
 #endif

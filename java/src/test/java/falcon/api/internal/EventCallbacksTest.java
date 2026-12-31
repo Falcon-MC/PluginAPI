@@ -58,10 +58,12 @@ public final class EventCallbacksTest {
                     Upcalls.stub(LOOKUP, "registerGenerator", FalconAbi.ServerApi.REGISTER_GENERATOR_FUNCTION));
             table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.SERVER_CREATE_WORLD,
                     Upcalls.stub(LOOKUP, "createWorld", FalconAbi.ServerApi.SERVER_CREATE_WORLD_FUNCTION));
+            MiddlewaresTest.fill(table);
             Interop.bind(table);
             runCases();
             failedActivationReleasesCallbacks(arena, table);
             generatorsFillChunks();
+            MiddlewaresTest.run();
         }
     }
 

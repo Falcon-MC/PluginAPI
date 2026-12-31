@@ -6,6 +6,7 @@ import falcon.api.event.Events;
 import falcon.api.internal.FalconAbi;
 import falcon.api.internal.Interop;
 import falcon.api.internal.PluginContext;
+import falcon.api.middleware.Middlewares;
 import falcon.api.service.Services;
 
 import java.lang.foreign.Arena;
@@ -27,6 +28,7 @@ public abstract class Plugin {
     private final PersistentData mData;
     private final Translations mTranslations;
     private final Channels mChannels;
+    private final Middlewares mMiddlewares;
     private Config mConfig;
 
     protected Plugin() {
@@ -42,6 +44,7 @@ public abstract class Plugin {
         mData = new PersistentData(mContext);
         mTranslations = new Translations(mContext);
         mChannels = new Channels(mContext);
+        mMiddlewares = new Middlewares(mContext);
     }
 
     public void onLoad() {
@@ -104,6 +107,10 @@ public abstract class Plugin {
 
     public final Channels channels() {
         return mChannels;
+    }
+
+    public final Middlewares middlewares() {
+        return mMiddlewares;
     }
 
     public final Config config() {
