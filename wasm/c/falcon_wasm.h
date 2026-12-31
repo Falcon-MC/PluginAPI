@@ -409,6 +409,8 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 
 #define FALCON_CUSTOM_BLOCK_COMPONENTS_MAX_BYTES 65536u
 
+#define FALCON_CUSTOM_ENTITY_COMPONENTS_MAX_BYTES 65536u
+
 /* the u32 values the entity, block, player and item functions take */
 #define FALCON_ENTITY_STATE_SNEAKING 0u
 #define FALCON_ENTITY_STATE_SPRINTING 1u

@@ -456,6 +456,41 @@ Java exposes the same setting through `CustomItem.components(String)`. In C, use
 `componentsSize`. In Wasm, use `register-custom-item-with-components` with the existing item descriptor
 and its JSON text. The JSON limit is 64 KiB.
 
+### Custom entity components
+
+`CustomEntity.components` does the same for an entity: every entity of the type has these components from its spawn on,
+without a behavior pack. The keys are those of the `components` object in a behavior-pack entity. A `minecraft:health`
+or a `minecraft:collision_box` there goes over `maxHealth`, `width` and `height`:
+
+```cpp
+falcon::CustomEntity guard;
+guard.identifier = "example:guard";
+guard.components = R"({
+    "minecraft:health": {"value": 60, "max": 60},
+    "minecraft:collision_box": {"width": 0.8, "height": 2.2},
+    "minecraft:type_family": {"family": ["guard", "mob"]},
+    "minecraft:physics": {},
+    "minecraft:movement": {"value": 0.25},
+    "minecraft:movement.basic": {},
+    "minecraft:navigation.walk": {},
+    "minecraft:behavior.random_stroll": {"priority": 6}
+})";
+content().entity(std::move(guard));
+```
+
+Only the components Falcon supports for packs do something, and there are no component groups or events. Clients still
+need a resource pack to draw the entity. A width and a height of 0 are a size too: nobody can hit such an entity, which
+suits floating text. To change one entity and not its whole type, see [Components for one mob](#components-for-one-mob).
+
+| Language | Register with components |
+|---|---|
+| C | `registerCustomEntityWithComponents`, with a `FalconCustomEntityDescriptorV2` and the JSON byte length in `componentsSize` |
+| C++, Java | `CustomEntity.components` |
+| Wasm | `register-custom-entity-with-components` |
+| Internal | `EntityDefinitions::addPluginDefinition`, for a class the plugin registers itself |
+
+The JSON limit is 64 KiB.
+
 ### Entities and players
 
 Mobs expose their equipment, riding, tags and attack target; players their spawn point, language, platform, skin,

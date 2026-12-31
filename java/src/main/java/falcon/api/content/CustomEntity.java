@@ -6,6 +6,7 @@ public final class CustomEntity {
     private float mHeight = 1.8f;
     private float mMaxHealth = 20.0f;
     private boolean mSummonable = true;
+    private String mComponents;
     private EntityTickHandler mOnTick;
     private EntityInteractHandler mOnInteract;
 
@@ -68,6 +69,16 @@ public final class CustomEntity {
 
     public CustomEntity onInteract(EntityInteractHandler onInteract) {
         mOnInteract = onInteract;
+        return this;
+    }
+
+    /** The entity's behavior-pack components as JSON, applied over the other fields. */
+    public String components() {
+        return mComponents;
+    }
+
+    public CustomEntity components(String components) {
+        mComponents = components;
         return this;
     }
 }
