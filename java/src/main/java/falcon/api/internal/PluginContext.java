@@ -105,8 +105,12 @@ public final class PluginContext {
         }
     }
 
+    public boolean isServerThread() {
+        return Thread.currentThread() == mServerThread;
+    }
+
     public boolean onServerThread(String operation) {
-        if (Thread.currentThread() == mServerThread) {
+        if (isServerThread()) {
             return true;
         }
         log(FalconAbi.LOG_WARNING, operation + " must run on the server thread");

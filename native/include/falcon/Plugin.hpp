@@ -6,6 +6,7 @@
 #include "falcon/Content.hpp"
 #include "falcon/Events.hpp"
 #include "falcon/Logger.hpp"
+#include "falcon/Middlewares.hpp"
 #include "falcon/Permissions.hpp"
 #include "falcon/ResourcePacks.hpp"
 #include "falcon/Scheduler.hpp"
@@ -77,6 +78,10 @@ namespace falcon {
             return mChannels;
         }
 
+        const Middlewares &middlewares() const {
+            return mMiddlewares;
+        }
+
         Config &config() {
             if (!mConfigLoaded) {
                 mConfig = Config(dataFolder() + "/config.yml");
@@ -118,6 +123,7 @@ namespace falcon {
         Services mServices;
         Translations mTranslations;
         Channels mChannels;
+        Middlewares mMiddlewares;
     };
 
     namespace detail {

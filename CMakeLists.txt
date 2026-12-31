@@ -44,6 +44,9 @@ if (FALCON_PLUGIN_API_TOP_LEVEL)
         add_executable(FalconWorldGenerators native/tests/WorldGenerators.cpp)
         target_link_libraries(FalconWorldGenerators PRIVATE Falcon::PluginAPI Threads::Threads)
         add_test(NAME world-generators COMMAND FalconWorldGenerators)
+        add_executable(FalconMiddlewares native/tests/Middlewares.cpp)
+        target_link_libraries(FalconMiddlewares PRIVATE Falcon::PluginAPI Threads::Threads)
+        add_test(NAME middlewares COMMAND FalconMiddlewares)
     endif ()
 endif ()
 
@@ -51,6 +54,7 @@ if (FALCON_PLUGIN_API_BUILD_EXAMPLES)
     add_subdirectory(examples/native/HelloPlugin)
     add_subdirectory(examples/native/KitPlugin)
     add_subdirectory(examples/native/IslandsPlugin)
+    add_subdirectory(examples/native/ProfilePlugin)
 endif ()
 
 option(FALCON_PLUGIN_API_BUILD_INTERNAL_EXAMPLES

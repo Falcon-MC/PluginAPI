@@ -1166,6 +1166,37 @@ interface content {
     register-generator: func(name: string, blocks: list<generator-block>, biomes: list<string>, handler: u32) -> bool;
 }
 
+/// Makes players wait until the plugin answers, without blocking the server.
+interface middlewares {
+    use types.{player, priority};
+
+    record middleware {
+        /// For the log.
+        name: string,
+        /// One of the `FALCON_MIDDLEWARE_LOGIN`, `_SPAWN` and `_PACKET` values.
+        step: u32,
+        /// The packets to hold at `FALCON_MIDDLEWARE_PACKET`.
+        packets: list<u32>,
+        priority: priority,
+        /// A single time for each session, for packets.
+        once: bool,
+        /// `FALCON_MIDDLEWARE_WHILE_*` added together, for packets; 0 is `WHILE_SPAWNED`.
+        states: u32,
+        handler: u32,
+    }
+
+    /// `on-middleware` is called with `handler` for each player, or each packet, that waits. Without an answer in 30
+    /// seconds the player is disconnected, or the packet dropped. Returns the middleware, 0 when it is refused.
+    register-middleware: func(descriptor: middleware) -> u64;
+    /// The same for one player, until they leave.
+    player-register-middleware: func(player: player, descriptor: middleware) -> u64;
+    /// What still waits for it is dropped.
+    remove-middleware: func(middleware: u64) -> bool;
+    /// `answer` is one of the `FALCON_MIDDLEWARE_NEXT`, `_DROP` and `_DISCONNECT` values, `reason` what a disconnected
+    /// player reads. False for a token answered already or whose player left.
+    middleware-settle: func(token: u64, answer: u32, reason: option<string>) -> bool;
+}
+
 /// The functions the server calls: `FalconPluginCallbacks` and the C handler callbacks.
 interface plugin {
     use types.{player, entity, item, block-pos};
@@ -1186,6 +1217,9 @@ interface plugin {
     /// `reason` is one of the `FALCON_CONTAINER_CLOSED_*` values.
     on-container-close: func(handler: u32, player: player, reason: u32);
     on-entity-interact: func(handler: u32, entity: entity, player: player) -> bool;
+    /// The player waits until `middleware-settle` gets the token, here or later. `packet-id` and `data`, the bytes after
+    /// the header, are 0 and empty at the steps of the join.
+    on-middleware: func(handler: u32, token: u64, player: player, step: u32, packet-id: u32, data: list<u8>);
 
     record chunk-request {
         seed: s64,
@@ -1229,6 +1263,7 @@ world falcon-plugin {
     import maps;
     import resource-packs;
     import content;
+    import middlewares;
     import recipes;
 
     export plugin;

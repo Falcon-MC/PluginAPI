@@ -293,3 +293,15 @@ bool exports_falcon_plugin_plugin_on_generate_chunk(uint32_t handler,
     (void) ret;
     return false;
 }
+
+__attribute__((weak))
+void exports_falcon_plugin_plugin_on_middleware(uint32_t handler, uint64_t token,
+                                                exports_falcon_plugin_plugin_player_t player, uint32_t step,
+                                                uint32_t packet_id, falcon_plugin_list_u8_t *data) {
+    (void) handler;
+    (void) token;
+    (void) player;
+    (void) step;
+    (void) packet_id;
+    falcon_plugin_list_u8_free(data);
+}
