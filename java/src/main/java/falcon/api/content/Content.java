@@ -130,7 +130,13 @@ public final class Content {
         EntityHandlers handlers = new EntityHandlers(mContext, definition.onTick(), definition.onInteract());
         MemorySegment userData = Upcalls.register(handlers);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment descriptor = arena.allocate(FalconAbi.CustomEntityDescriptor.LAYOUT);
+            String components = definition.components();
+            boolean hasComponents = components != null && !components.isEmpty();
+            MemorySegment extended = hasComponents
+                    ? arena.allocate(FalconAbi.CustomEntityDescriptorV2.LAYOUT) : MemorySegment.NULL;
+            MemorySegment descriptor = hasComponents
+                    ? extended.asSlice(FalconAbi.CustomEntityDescriptorV2.ENTITY, FalconAbi.CustomEntityDescriptor.LAYOUT)
+                    : arena.allocate(FalconAbi.CustomEntityDescriptor.LAYOUT);
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomEntityDescriptor.IDENTIFIER,
                     Interop.text(arena, definition.identifier()));
             descriptor.set(ValueLayout.JAVA_FLOAT, FalconAbi.CustomEntityDescriptor.WIDTH, definition.width());
@@ -144,7 +150,17 @@ public final class Content {
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomEntityDescriptor.ON_INTERACT,
                     handlers.onInteract() != null ? INTERACT_ENTITY : MemorySegment.NULL);
             descriptor.set(ValueLayout.ADDRESS, FalconAbi.CustomEntityDescriptor.USER_DATA, userData);
-            return registered(Interop.api().registerCustomEntity(mContext.handle(), descriptor), userData);
+            if (!hasComponents) {
+                return registered(Interop.api().registerCustomEntity(mContext.handle(), descriptor), userData);
+            }
+            MemorySegment json = Interop.text(arena, components);
+            long size = json.byteSize() - 1;
+            if (size > FalconAbi.CUSTOM_ENTITY_COMPONENTS_MAX_BYTES) {
+                return registered(0, userData);
+            }
+            extended.set(ValueLayout.ADDRESS, FalconAbi.CustomEntityDescriptorV2.COMPONENTS, json);
+            extended.set(ValueLayout.JAVA_INT, FalconAbi.CustomEntityDescriptorV2.COMPONENTS_SIZE, (int) size);
+            return registered(Interop.api().registerCustomEntityWithComponents(mContext.handle(), extended), userData);
         }
     }
 

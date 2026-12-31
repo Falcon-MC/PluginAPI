@@ -1139,11 +1139,18 @@ interface content {
         on-interact: option<u32>,
     }
 
+    record custom-entity-with-components {
+        entity: custom-entity,
+        /// The entity's behavior-pack components object as JSON.
+        components: string,
+    }
+
     register-custom-item: func(descriptor: custom-item) -> bool;
     register-custom-item-with-components: func(descriptor: custom-item-with-components) -> bool;
     register-custom-block: func(descriptor: custom-block) -> bool;
     register-custom-block-with-components: func(descriptor: custom-block-with-components) -> bool;
     register-custom-entity: func(descriptor: custom-entity) -> bool;
+    register-custom-entity-with-components: func(descriptor: custom-entity-with-components) -> bool;
 }
 
 /// The functions the server calls: `FalconPluginCallbacks` and the C handler callbacks.

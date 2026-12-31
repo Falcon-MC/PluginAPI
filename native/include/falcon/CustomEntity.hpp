@@ -15,5 +15,7 @@ namespace falcon {
         bool summonable = true;
         std::function<void(Entity &)> onTick;
         std::function<bool(Entity &, Player &)> onInteract;
+        /** The entity's behavior-pack components as JSON, applied over the other fields. */
+        std::string components;
     };
 }

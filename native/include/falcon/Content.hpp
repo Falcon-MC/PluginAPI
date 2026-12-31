@@ -82,6 +82,11 @@ namespace falcon {
         }
 
         bool entity(CustomEntity definition) const {
+            const bool hasComponents = !definition.components.empty();
+            if (hasComponents
+                && (definition.components.size() > FALCON_CUSTOM_ENTITY_COMPONENTS_MAX_BYTES
+                    || !detail::offers(&FalconServerApi::registerCustomEntityWithComponents)))
+                return false;
             auto *stored = detail::keep(std::make_unique<CustomEntity>(std::move(definition)));
 
             FalconCustomEntityDescriptor descriptor{};
@@ -93,7 +98,12 @@ namespace falcon {
             descriptor.onTick = stored->onTick ? &tickEntity : nullptr;
             descriptor.onInteract = stored->onInteract ? &interactEntity : nullptr;
             descriptor.userData = stored;
-            return detail::api().registerCustomEntity(detail::plugin(), &descriptor) != 0;
+            if (!hasComponents)
+                return detail::api().registerCustomEntity(detail::plugin(), &descriptor) != 0;
+
+            const FalconCustomEntityDescriptorV2 extended{
+                    descriptor, stored->components.data(), static_cast<uint32_t>(stored->components.size())};
+            return detail::api().registerCustomEntityWithComponents(detail::plugin(), &extended) != 0;
         }
 
     private:

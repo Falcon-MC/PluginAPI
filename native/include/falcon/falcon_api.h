@@ -702,6 +702,16 @@ typedef struct FalconCustomEntityDescriptor {
     void *userData;
 } FalconCustomEntityDescriptor;
 
+typedef struct FalconCustomEntityDescriptorV2 {
+    FalconCustomEntityDescriptor entity;
+    /* The entity's behavior-pack components object as JSON, such as minecraft:movement or minecraft:rideable: every
+       entity of the type has them from its spawn on. A minecraft:health or minecraft:collision_box there goes over
+       the descriptor's fields. Copied during registration. */
+    const char *components;
+    uint32_t componentsSize;
+} FalconCustomEntityDescriptorV2;
+#define FALCON_CUSTOM_ENTITY_COMPONENTS_MAX_BYTES 65536u
+
 typedef struct FalconPluginCallbacks {
     void (*onLoad)(void *userData);
     int (*onEnable)(void *userData);
@@ -1728,6 +1738,10 @@ typedef struct FalconServerApi {
     /* The line of the running command from argument first on, spaces and quotes as typed. NULL without that argument.
        Only inside a command handler. */
     const char *(*senderArgumentText)(FalconCommandSender *sender, uint32_t first);
+
+    /* registerCustomEntity with components; componentsSize 0 is registerCustomEntity. Returns 0 when they are no JSON
+       object or longer than FALCON_CUSTOM_ENTITY_COMPONENTS_MAX_BYTES */
+    int (*registerCustomEntityWithComponents)(FalconPlugin *plugin, const FalconCustomEntityDescriptorV2 *descriptor);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
