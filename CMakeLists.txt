@@ -41,12 +41,16 @@ if (FALCON_PLUGIN_API_TOP_LEVEL)
         add_executable(FalconEventCallbacks native/tests/EventCallbacks.cpp)
         target_link_libraries(FalconEventCallbacks PRIVATE Falcon::PluginAPI Threads::Threads)
         add_test(NAME event-callbacks COMMAND FalconEventCallbacks)
+        add_executable(FalconWorldGenerators native/tests/WorldGenerators.cpp)
+        target_link_libraries(FalconWorldGenerators PRIVATE Falcon::PluginAPI Threads::Threads)
+        add_test(NAME world-generators COMMAND FalconWorldGenerators)
     endif ()
 endif ()
 
 if (FALCON_PLUGIN_API_BUILD_EXAMPLES)
     add_subdirectory(examples/native/HelloPlugin)
     add_subdirectory(examples/native/KitPlugin)
+    add_subdirectory(examples/native/IslandsPlugin)
 endif ()
 
 option(FALCON_PLUGIN_API_BUILD_INTERNAL_EXAMPLES

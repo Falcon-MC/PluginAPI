@@ -592,6 +592,9 @@ interface levels {
     world-level: func(name: string, dimension: dimension) -> option<level>;
     server-load-world: func(name: string, create: bool, seed: option<string>) -> bool;
     server-unload-world: func(name: string) -> bool;
+    /// Creates and loads a world made by a generator: one `register-generator` added, `flat` or `void`. The world keeps
+    /// the generator's name for `server-load-world`. False when a world of that name exists.
+    server-create-world: func(name: string, seed: option<string>, generator: string) -> bool;
     level-play-sound: func(level: borrow<level>, sound: string, position: vec3, volume: f32, pitch: f32);
     level-spawn-particle: func(level: borrow<level>, particle: string, position: vec3);
     level-container-size: func(level: borrow<level>, position: block-pos) -> u32;
@@ -1151,6 +1154,16 @@ interface content {
     register-custom-block-with-components: func(descriptor: custom-block-with-components) -> bool;
     register-custom-entity: func(descriptor: custom-entity) -> bool;
     register-custom-entity-with-components: func(descriptor: custom-entity-with-components) -> bool;
+
+    record generator-block {
+        name: string,
+        /// A JSON object of block states.
+        states-json: option<string>,
+    }
+
+    /// A world generator: `on-generate-chunk` is called with `handler` for each chunk of its worlds. `name` is 1 to 64
+    /// of a-z, 0-9, _, -, . and :. False for a taken name or an unknown block, state or biome.
+    register-generator: func(name: string, blocks: list<generator-block>, biomes: list<string>, handler: u32) -> bool;
 }
 
 /// The functions the server calls: `FalconPluginCallbacks` and the C handler callbacks.
@@ -1173,6 +1186,29 @@ interface plugin {
     /// `reason` is one of the `FALCON_CONTAINER_CLOSED_*` values.
     on-container-close: func(handler: u32, player: player, reason: u32);
     on-entity-interact: func(handler: u32, entity: entity, player: player) -> bool;
+
+    record chunk-request {
+        seed: s64,
+        chunk-x: s32,
+        chunk-z: s32,
+        /// The lowest block, and how many there are in a column.
+        min-y: s32,
+        height: u32,
+    }
+
+    record generated-chunk {
+        /// 256 * height entries: the block x, y, z of the chunk is at (x * 16 + z) * height + (y - min-y). 0 is air, n
+        /// the n-th block given to `register-generator`.
+        blocks: list<u16>,
+        /// 256 entries, the column x, z at x * 16 + z: a biome given to `register-generator`, from 0. Empty for the
+        /// first one everywhere.
+        biomes: list<u8>,
+    }
+
+    /// Runs in instances of the module made for this alone, one per server thread that generates: nothing `on-load`,
+    /// `on-enable` or another callback stored is there, no function of the server can be called and there are no files.
+    /// The result may only depend on the arguments. `none` when the chunk could not be made: it is asked for again.
+    on-generate-chunk: func(handler: u32, request: chunk-request) -> option<generated-chunk>;
 }
 
 world falcon-plugin {

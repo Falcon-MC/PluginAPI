@@ -4,15 +4,24 @@ import falcon.api.internal.FalconAbi;
 import falcon.api.internal.Interop;
 import falcon.api.internal.NativeApi;
 import falcon.api.internal.PluginContext;
+import falcon.api.internal.Upcalls;
+import falcon.api.world.ChunkHandler;
+import falcon.api.world.GeneratedChunk;
+import falcon.api.world.WorldGenerator;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public final class Server {
+    private static final MemorySegment GENERATE_CHUNK =
+            Upcalls.stub(MethodHandles.lookup(), "generateChunk", FalconAbi.CHUNK_HANDLER);
+
     private final PluginContext mContext;
 
     Server(PluginContext context) {
@@ -172,6 +181,89 @@ public final class Server {
             MemorySegment seedText = seed == null || seed.isEmpty() ? MemorySegment.NULL : Interop.text(arena, seed);
             return api().serverLoadWorld(Interop.text(arena, name), create ? 1 : 0, seedText) != 0;
         }
+    }
+
+    /**
+     * Until the plugin is disabled. False for a taken name or an unknown block, state or biome: the log says which. In
+     * onEnable, so that the worlds of worlds-autoload made with it can load.
+     */
+    public boolean registerGenerator(WorldGenerator generator) {
+        Objects.requireNonNull(generator.onGenerate(), "onGenerate");
+        if (!mContext.onServerThread("registerGenerator")) {
+            return false;
+        }
+        MemorySegment userData = Upcalls.register(new Generator(mContext, generator.onGenerate()));
+        boolean registered = false;
+        try (Arena arena = Arena.ofConfined()) {
+            List<WorldGenerator.PaletteBlock> palette = generator.blocks();
+            long entrySize = FalconAbi.GeneratorBlock.LAYOUT.byteSize();
+            MemorySegment blocks = arena.allocate(FalconAbi.GeneratorBlock.LAYOUT, palette.size());
+            for (int index = 0; index < palette.size(); index++) {
+                MemorySegment entry = blocks.asSlice(index * entrySize, entrySize);
+                entry.set(ValueLayout.ADDRESS, FalconAbi.GeneratorBlock.NAME,
+                        Interop.text(arena, palette.get(index).name()));
+                entry.set(ValueLayout.ADDRESS, FalconAbi.GeneratorBlock.STATES_JSON,
+                        Interop.nullableText(arena, palette.get(index).statesJson()));
+            }
+            List<String> names = generator.biomes();
+            MemorySegment biomes = arena.allocate(ValueLayout.ADDRESS, names.size());
+            for (int index = 0; index < names.size(); index++) {
+                biomes.setAtIndex(ValueLayout.ADDRESS, index, Interop.text(arena, names.get(index)));
+            }
+
+            MemorySegment descriptor = arena.allocate(FalconAbi.GeneratorDescriptor.LAYOUT);
+            descriptor.set(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.NAME,
+                    Interop.text(arena, generator.name()));
+            descriptor.set(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.BLOCKS, blocks);
+            descriptor.set(ValueLayout.JAVA_INT, FalconAbi.GeneratorDescriptor.BLOCK_COUNT, palette.size());
+            descriptor.set(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.BIOMES, biomes);
+            descriptor.set(ValueLayout.JAVA_INT, FalconAbi.GeneratorDescriptor.BIOME_COUNT, names.size());
+            descriptor.set(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.HANDLER, GENERATE_CHUNK);
+            descriptor.set(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.USER_DATA, userData);
+            registered = api().registerGenerator(mContext.handle(), descriptor) != 0;
+            return registered;
+        } finally {
+            if (!registered) {
+                Upcalls.release(userData, Generator.class);
+            }
+        }
+    }
+
+    /**
+     * Creates and loads a world made by a generator: a registered one, "flat" or "void". loadWorld finds the generator
+     * again by itself. False when a world of that name exists. A null or empty seed picks a random one.
+     */
+    public boolean createWorld(String name, String generator, String seed) {
+        try (Arena arena = Arena.ofConfined()) {
+            return api().serverCreateWorld(Interop.text(arena, name), Interop.nullableText(arena, seed),
+                    Interop.text(arena, generator)) != 0;
+        }
+    }
+
+    private static int generateChunk(MemorySegment request, MemorySegment blocks, MemorySegment biomes,
+                                     MemorySegment userData) {
+        try {
+            Generator generator = Upcalls.target(userData, Generator.class);
+            if (generator == null) {
+                return 0;
+            }
+            MemorySegment asked = request.reinterpret(FalconAbi.ChunkRequest.LAYOUT.byteSize());
+            int height = asked.get(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.HEIGHT);
+            GeneratedChunk chunk = new GeneratedChunk(asked.get(ValueLayout.JAVA_LONG, FalconAbi.ChunkRequest.SEED),
+                    asked.get(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.CHUNK_X),
+                    asked.get(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.CHUNK_Z),
+                    asked.get(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.MIN_Y), height,
+                    blocks.reinterpret(256L * height * Short.BYTES), biomes.reinterpret(256));
+            return generator.context().test("A world generator threw an exception", () -> {
+                generator.handler().generate(chunk);
+                return true;
+            }) ? 1 : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private record Generator(PluginContext context, ChunkHandler handler) {
     }
 
     /** Saves and closes a world; fails for the default world and for worlds that still hold players. */

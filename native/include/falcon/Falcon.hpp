@@ -38,3 +38,4 @@
 #include "falcon/Translatable.hpp"
 #include "falcon/Vec3.hpp"
 #include "falcon/WorldEvents.hpp"
+#include "falcon/WorldGenerator.hpp"
