@@ -6,6 +6,7 @@ import falcon.api.event.ServerTickEvent;
 import falcon.api.service.ProxyLogin;
 import falcon.api.service.ProxyPlayer;
 import falcon.api.service.Services;
+import falcon.api.world.WorldGenerator;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.Linker;
@@ -30,6 +31,10 @@ public final class EventCallbacksTest {
     private static boolean runDisable;
     private static MemorySegment serviceHandler;
     private static MemorySegment serviceToken;
+    private static MemorySegment generatorHandler;
+    private static MemorySegment generatorData;
+    private static String palette = "";
+    private static String created = "";
 
     public static void main(String[] args) throws Throwable {
         try (Arena arena = Arena.ofConfined()) {
@@ -49,9 +54,14 @@ public final class EventCallbacksTest {
             table.set(ValueLayout.JAVA_INT, FalconAbi.ServerApi.VERSION_MINOR, FalconAbi.API_VERSION_MINOR);
             table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.PLUGIN_NAME,
                     Upcalls.stub(LOOKUP, "pluginName", FalconAbi.ServerApi.PLUGIN_NAME_FUNCTION));
+            table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.REGISTER_GENERATOR,
+                    Upcalls.stub(LOOKUP, "registerGenerator", FalconAbi.ServerApi.REGISTER_GENERATOR_FUNCTION));
+            table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.SERVER_CREATE_WORLD,
+                    Upcalls.stub(LOOKUP, "createWorld", FalconAbi.ServerApi.SERVER_CREATE_WORLD_FUNCTION));
             Interop.bind(table);
             runCases();
             failedActivationReleasesCallbacks(arena, table);
+            generatorsFillChunks();
         }
     }
 
@@ -78,6 +88,22 @@ public final class EventCallbacksTest {
         @Override
         public boolean onEnable() {
             events().on(ServerTickEvent.class, event -> {});
+            WorldGenerator generator = new WorldGenerator("test:terrain");
+            int stone = generator.block("minecraft:stone");
+            int log = generator.block("minecraft:oak_log", "{\"pillar_axis\":\"x\"}");
+            generator.biome("minecraft:plains");
+            int desert = generator.biome("minecraft:desert");
+            generator.onGenerate(chunk -> {
+                if (chunk.seed() == 13) {
+                    chunk.setBlock(chunk.minX() + 16, 0, chunk.minZ(), stone);
+                }
+                chunk.fill(chunk.minX() + 2, chunk.minY(), chunk.minY() + 3, chunk.minZ() + 1, stone);
+                chunk.setBlock(chunk.minX() + 15, chunk.maxY(), chunk.minZ() + 15, log);
+                chunk.setBiome(chunk.minX() + 1, chunk.minZ(), desert);
+            });
+            require(server().registerGenerator(generator), "the generator was refused");
+            require(server().createWorld("sky", "test:terrain", null) && created.equals("sky//test:terrain"),
+                    "createWorld lost a value");
             return false;
         }
 
@@ -163,6 +189,68 @@ public final class EventCallbacksTest {
                                        MemorySegment token) {
         serviceHandler = handler;
         serviceToken = token;
+        return 1;
+    }
+
+    /** Off the server thread, as the server's chunk threads do. */
+    private static void generatorsFillChunks() throws Throwable {
+        require(palette.equals("minecraft:stone;minecraft:oak_log{\"pillar_axis\":\"x\"};"),
+                "wrong palette " + palette);
+        MethodHandle generate = Linker.nativeLinker().downcallHandle(FalconAbi.CHUNK_HANDLER);
+        try (Arena arena = Arena.ofShared()) {
+            MemorySegment request = arena.allocate(FalconAbi.ChunkRequest.LAYOUT);
+            request.set(ValueLayout.JAVA_LONG, FalconAbi.ChunkRequest.SEED, 12);
+            request.set(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.CHUNK_X, -2);
+            request.set(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.CHUNK_Z, 3);
+            request.set(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.MIN_Y, -64);
+            request.set(ValueLayout.JAVA_INT, FalconAbi.ChunkRequest.HEIGHT, 384);
+            MemorySegment blocks = arena.allocate(ValueLayout.JAVA_SHORT, 256 * 384);
+            MemorySegment biomes = arena.allocate(256);
+            Throwable[] failure = {null};
+            Thread worker = new Thread(() -> {
+                try {
+                    require((int) generate.invokeExact(generatorHandler, request, blocks, biomes, generatorData) == 1,
+                            "a good chunk was given up");
+                    request.set(ValueLayout.JAVA_LONG, FalconAbi.ChunkRequest.SEED, 13);
+                    require((int) generate.invokeExact(generatorHandler, request, blocks, biomes, generatorData) == 0,
+                            "a generator wrote outside its chunk");
+                } catch (Throwable throwable) {
+                    failure[0] = throwable;
+                }
+            });
+            worker.start();
+            worker.join();
+            if (failure[0] != null) {
+                throw failure[0];
+            }
+            long column = (2 * 16 + 1) * 384;
+            require(blocks.getAtIndex(ValueLayout.JAVA_SHORT, column) == 1
+                    && blocks.getAtIndex(ValueLayout.JAVA_SHORT, column + 3) == 1
+                    && blocks.getAtIndex(ValueLayout.JAVA_SHORT, column + 4) == 0
+                    && blocks.getAtIndex(ValueLayout.JAVA_SHORT, 256 * 384 - 1) == 2
+                    && biomes.get(ValueLayout.JAVA_BYTE, 16) == 1 && biomes.get(ValueLayout.JAVA_BYTE, 1) == 0,
+                    "blocks or biomes went astray");
+        }
+    }
+
+    private static int registerGenerator(MemorySegment plugin, MemorySegment descriptor) {
+        MemorySegment given = descriptor.reinterpret(FalconAbi.GeneratorDescriptor.LAYOUT.byteSize());
+        generatorHandler = given.get(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.HANDLER);
+        generatorData = given.get(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.USER_DATA);
+        long size = FalconAbi.GeneratorBlock.LAYOUT.byteSize();
+        int count = given.get(ValueLayout.JAVA_INT, FalconAbi.GeneratorDescriptor.BLOCK_COUNT);
+        MemorySegment blocks = given.get(ValueLayout.ADDRESS, FalconAbi.GeneratorDescriptor.BLOCKS)
+                .reinterpret(count * size);
+        for (int index = 0; index < count; index++) {
+            palette += Interop.string(blocks.get(ValueLayout.ADDRESS, index * size + FalconAbi.GeneratorBlock.NAME))
+                       + Interop.string(blocks.get(ValueLayout.ADDRESS,
+                               index * size + FalconAbi.GeneratorBlock.STATES_JSON)) + ";";
+        }
+        return 1;
+    }
+
+    private static int createWorld(MemorySegment name, MemorySegment seed, MemorySegment generator) {
+        created = Interop.string(name) + "/" + Interop.string(seed) + "/" + Interop.string(generator);
         return 1;
     }
 

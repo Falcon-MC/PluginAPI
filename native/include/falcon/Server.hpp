@@ -4,9 +4,12 @@
 #include "falcon/Level.hpp"
 #include "falcon/Player.hpp"
 #include "falcon/Translatable.hpp"
+#include "falcon/WorldGenerator.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace falcon {
@@ -256,6 +259,43 @@ namespace falcon {
                                                  seed.empty() ? nullptr : seed.c_str()) != 0;
         }
 
+        /**
+         * Until the plugin is disabled. False for a taken name or an unknown block, state or biome: the log says
+         * which. In onEnable, so that the worlds of worlds-autoload made with it can load.
+         */
+        static bool registerGenerator(WorldGenerator generator) {
+            if (!detail::offers(&FalconServerApi::registerGenerator) || !generator.generate)
+                return false;
+
+            auto *stored = detail::keep(std::make_unique<WorldGenerator>(std::move(generator)));
+            std::vector<FalconGeneratorBlock> blocks;
+            for (const auto &[name, states]: stored->blocks)
+                blocks.push_back({name.c_str(), detail::nullable(states)});
+            std::vector<const char *> biomes;
+            for (const std::string &biome: stored->biomes)
+                biomes.push_back(biome.c_str());
+
+            FalconGeneratorDescriptor descriptor{};
+            descriptor.name = stored->name.c_str();
+            descriptor.blocks = blocks.data();
+            descriptor.blockCount = (uint32_t) blocks.size();
+            descriptor.biomes = biomes.data();
+            descriptor.biomeCount = (uint32_t) biomes.size();
+            descriptor.handler = &generateChunk;
+            descriptor.userData = stored;
+            return detail::api().registerGenerator(detail::plugin(), &descriptor) != 0;
+        }
+
+        /**
+         * Creates and loads a world made by a generator: a registered one, "flat" or "void". loadWorld finds the
+         * generator again by itself. False when a world of that name exists.
+         */
+        static bool createWorld(const std::string &name, const std::string &generator,
+                                const std::string &seed = std::string()) {
+            return detail::offers(&FalconServerApi::serverCreateWorld)
+                   && detail::api().serverCreateWorld(name.c_str(), detail::nullable(seed), generator.c_str()) != 0;
+        }
+
         /** Saves and closes a world; fails for the default world and for worlds that still hold players. */
         static bool unloadWorld(const std::string &name) {
             return detail::api().serverUnloadWorld(name.c_str()) != 0;
@@ -288,6 +328,17 @@ namespace falcon {
         }
 
     private:
+        static int generateChunk(const FalconChunkRequest *request, uint16_t *blocks, uint8_t *biomes,
+                                 void *userData) {
+            int made = 0;
+            detail::guarded("A world generator threw an exception", [&] {
+                GeneratedChunk chunk(*request, blocks, biomes);
+                static_cast<const WorldGenerator *>(userData)->generate(chunk);
+                made = 1;
+            });
+            return made;
+        }
+
         static std::vector<std::string> list(uint32_t count, const char *(*at)(uint32_t)) {
             std::vector<std::string> values;
             for (uint32_t index = 0; index < count; ++index)

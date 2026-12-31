@@ -433,6 +433,41 @@ level.addTickingArea("spawn", {-16, 0, -16}, {16, 0, 16});
 falcon::Server::setDifficulty(falcon::Difficulty::Hard);
 ```
 
+### World generators
+
+A plugin can make the terrain of its own worlds. It lists the blocks and biomes it places, then fills one chunk per
+call:
+
+```cpp
+falcon::WorldGenerator generator("myplugin:floor");
+const uint16_t stone = generator.block("minecraft:stone");
+generator.biome("minecraft:plains");
+generator.generate = [=](falcon::GeneratedChunk &chunk) {
+    for (int32_t x = chunk.minX(); x < chunk.minX() + 16; x++)
+        for (int32_t z = chunk.minZ(); z < chunk.minZ() + 16; z++)
+            chunk.fill(x, 0, 3, z, stone);
+};
+falcon::Server::registerGenerator(std::move(generator));
+
+if (!falcon::Server::loadWorld("floor"))
+    falcon::Server::createWorld("floor", "myplugin:floor", "a seed");
+```
+
+- **Threads.** The handler runs on the server's chunk threads, several at once: it calls nothing of the server but the
+  log, and its result only depends on the seed and the chunk. A Wasm plugin exports `on-generate-chunk` instead, which
+  runs in separate instances of the module: nothing the plugin stored elsewhere is there. Each has the plugin's memory
+  limit and ten times its fuel.
+- **Worlds.** The generator makes the overworld; the Nether and the End stay the game's. The world keeps the
+  generator's name in its `level.dat`, and does not load while no plugin registers it. Register in `onEnable`: the
+  worlds of `worlds-autoload` load right after. The world of `level-name` opens before the plugins, so it cannot use one.
+- **Blocks.** Vanilla blocks and those plugins register, not those of behavior packs, which load later. Nothing is
+  added to the terrain: no ores, trees or structures.
+- **Failures.** A handler that throws, or places a block or a biome it did not list, makes no chunk: the log says why,
+  nothing is saved and the server asks again a second later. The server cannot stop native or Java code that never
+  returns.
+
+`examples/native/IslandsPlugin` is a complete one.
+
 ### Custom item components
 
 Set `CustomItem.components` to a JSON object with the same keys as the `components` object in a

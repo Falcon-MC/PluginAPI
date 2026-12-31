@@ -28,7 +28,8 @@ extern "C" {
  *
  * Threads. Every function runs on the server thread: in plugin callbacks, events, commands, tasks and the done
  * callback of runAsync. The work callback of runAsync runs on one worker thread shared by every plugin and may
- * only use plugin data: no player, entity, level, item, event or command function there. The functions marked
+ * only use plugin data: no player, entity, level, item, event or command function there. A world generator's
+ * handler runs on the chunk threads, several at once, under the same limits. The functions marked
  * "Main thread" below say it again where a mistake is easy.
  *
  * Strings. A returned const char * is borrowed. Unless a function says otherwise it lives in a ring of 32 slots
@@ -918,6 +919,48 @@ typedef struct FalconResourcePackOfferEntry {
     FalconResourcePackDescriptor archive;
 } FalconResourcePackOfferEntry;
 
+/* the chunk a world generator is asked for */
+typedef struct FalconChunkRequest {
+    /* of the world */
+    int64_t seed;
+    int32_t chunkX;
+    int32_t chunkZ;
+    /* the lowest block, and how many there are in a column */
+    int32_t minY;
+    uint32_t height;
+} FalconChunkRequest;
+
+/* Fills one chunk. blocks holds 256 * height entries, all 0 on entry: the block x, y, z of the chunk is at
+   (x * 16 + z) * height + (y - minY). 0 is air, n is the n-th block of the descriptor. biomes holds 256 entries, all 0
+   on entry: the column x, z is at x * 16 + z, n is the biome n of the descriptor, counted from 0.
+   Called on any of the server's chunk threads, several at once, and at times on the server thread. The result may only
+   depend on the request: the same chunk can be asked for again, in any order. Only log, pluginName and
+   pluginDataFolder may be called here. Returns 0 when the chunk could not be made: the server saves nothing and asks
+   again later. */
+typedef int (*FalconChunkHandler)(const FalconChunkRequest *request, uint16_t *blocks, uint8_t *biomes,
+                                  void *userData);
+
+typedef struct FalconGeneratorBlock {
+    const char *name;
+    /* a JSON object of block states, NULL for the default ones */
+    const char *statesJson;
+} FalconGeneratorBlock;
+
+#define FALCON_GENERATOR_MAX_BLOCKS 65535u
+#define FALCON_GENERATOR_MAX_BIOMES 256u
+
+typedef struct FalconGeneratorDescriptor {
+    /* what serverCreateWorld and the saved world know it by: 1 to 64 of a-z, 0-9, _, -, . and : */
+    const char *name;
+    const FalconGeneratorBlock *blocks;
+    uint32_t blockCount;
+    /* such as minecraft:plains; none is plains everywhere */
+    const char *const *biomes;
+    uint32_t biomeCount;
+    FalconChunkHandler handler;
+    void *userData;
+} FalconGeneratorDescriptor;
+
 typedef struct FalconServerApi {
     uint32_t size;
     uint32_t versionMajor;
@@ -1742,6 +1785,16 @@ typedef struct FalconServerApi {
     /* registerCustomEntity with components; componentsSize 0 is registerCustomEntity. Returns 0 when they are no JSON
        object or longer than FALCON_CUSTOM_ENTITY_COMPONENTS_MAX_BYTES */
     int (*registerCustomEntityWithComponents)(FalconPlugin *plugin, const FalconCustomEntityDescriptorV2 *descriptor);
+
+    /* Main thread. A world generator for the overworld of worlds made with it, until its plugin is disabled. Returns 0
+       for a taken or invalid name, an unknown block, state or biome: the log says which. Register it in onEnable: a
+       world of worlds-autoload that needs it loads right after. */
+    int (*registerGenerator)(FalconPlugin *plugin, const FalconGeneratorDescriptor *descriptor);
+    /* Main thread. Creates and loads a world whose overworld comes from that generator: one registerGenerator added,
+       "flat" or "void". The world keeps the name of its generator, serverLoadWorld needs nothing more, and refuses the
+       world while no plugin registers it. A NULL or empty seed picks a random one. Returns 0 when a world of that name
+       exists, the generator is unknown or fails its first chunk. */
+    int (*serverCreateWorld)(const char *name, const char *seed, const char *generator);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

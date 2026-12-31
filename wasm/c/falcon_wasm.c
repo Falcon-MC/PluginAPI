@@ -283,3 +283,13 @@ void exports_falcon_plugin_plugin_on_container_close(uint32_t handler, exports_f
     (void) player;
     (void) reason;
 }
+
+__attribute__((weak))
+bool exports_falcon_plugin_plugin_on_generate_chunk(uint32_t handler,
+                                                    exports_falcon_plugin_plugin_chunk_request_t *request,
+                                                    exports_falcon_plugin_plugin_generated_chunk_t *ret) {
+    (void) handler;
+    (void) request;
+    (void) ret;
+    return false;
+}
