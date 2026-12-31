@@ -3,6 +3,8 @@ package falcon.api.internal;
 import falcon.api.Plugin;
 import falcon.api.event.Events;
 import falcon.api.event.ServerTickEvent;
+import falcon.api.service.ProxyLogin;
+import falcon.api.service.ProxyPlayer;
 import falcon.api.service.Services;
 
 import java.lang.foreign.Arena;
@@ -13,6 +15,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class EventCallbacksTest {
@@ -25,6 +28,8 @@ public final class EventCallbacksTest {
     private static int unsubscribeCalls;
     private static boolean reject;
     private static boolean runDisable;
+    private static MemorySegment serviceHandler;
+    private static MemorySegment serviceToken;
 
     public static void main(String[] args) throws Throwable {
         try (Arena arena = Arena.ofConfined()) {
@@ -35,6 +40,8 @@ public final class EventCallbacksTest {
                     Upcalls.stub(LOOKUP, "subscribeCustom", FalconAbi.ServerApi.SUBSCRIBE_CUSTOM_EVENT_FUNCTION));
             table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.UNSUBSCRIBE,
                     Upcalls.stub(LOOKUP, "unsubscribe", FalconAbi.ServerApi.UNSUBSCRIBE_FUNCTION));
+            table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.REGISTER_SERVICE,
+                    Upcalls.stub(LOOKUP, "registerService", FalconAbi.ServerApi.REGISTER_SERVICE_FUNCTION));
             table.set(ValueLayout.ADDRESS, FalconAbi.ServerApi.LOG,
                     Upcalls.stub(LOOKUP, "log", FalconAbi.ServerApi.LOG_FUNCTION));
             table.set(ValueLayout.JAVA_INT, FalconAbi.ServerApi.SIZE, (int) table.byteSize());
@@ -123,6 +130,18 @@ public final class EventCallbacksTest {
             require(Upcalls.target(attempted, Object.class) == null, "failed registration leaked the Java handler");
         }
 
+        ProxyLogin[] read = {null};
+        require(services.readProxyLogins(login -> {
+            read[0] = login;
+            return login.clientData().equals("{}") ? Optional.empty()
+                    : Optional.of(new ProxyPlayer("203.0.113.7", login.tokenXuid()));
+        }), "the proxy reader was rejected");
+        require(ask("2535\n[\n]").equals("203.0.113.7\n2535") && read[0].equals(new ProxyLogin("2535", "[\n]")),
+                "the login or the player was cut wrong");
+        require(ask("\n[]").equals("203.0.113.7\n") && read[0].tokenXuid().isEmpty(),
+                "a login without a token XUID was misread");
+        require(ask("\n{}").isEmpty() && ask("").isEmpty(), "an unread login got a player");
+
         long pending = services.on("pending", event -> calls.incrementAndGet());
         MemorySegment listener = NATIVE.remove(pending).token();
         MemorySegment lifecycle = Upcalls.register(context);
@@ -130,6 +149,21 @@ public final class EventCallbacksTest {
         require(Upcalls.target(listener, Object.class) == null
                 && Upcalls.target(lifecycle, PluginContext.class) == null
                 && !Loader.release(lifecycle.address()), "plugin cleanup leaked callbacks or was not idempotent");
+    }
+
+    private static String ask(String request) throws Throwable {
+        try (Arena arena = Arena.ofConfined()) {
+            MethodHandle serve = Linker.nativeLinker().downcallHandle(FalconAbi.SERVICE_HANDLER);
+            return Interop.string((MemorySegment) serve.invokeExact(serviceHandler, Interop.text(arena, request),
+                    serviceToken));
+        }
+    }
+
+    private static int registerService(MemorySegment plugin, MemorySegment name, MemorySegment handler,
+                                       MemorySegment token) {
+        serviceHandler = handler;
+        serviceToken = token;
+        return 1;
     }
 
     private static long subscribe(MemorySegment plugin, int type, int priority, int ignoreCancelled,

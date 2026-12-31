@@ -116,6 +116,20 @@ int main() {
     require(std::string(serve("", serviceData)) == "done" && observed == 1 && service == nullptr
             && falcon::detail::gServices.empty(), "withdrawing a running service broke its reply");
 
+    falcon::ProxyLogin read;
+    require(services.readProxyLogins([&read](const falcon::ProxyLogin &login) -> std::optional<falcon::ProxyPlayer> {
+        read = login;
+        if (login.clientData == "{}")
+            return std::nullopt;
+        return falcon::ProxyPlayer{"203.0.113.7", login.tokenXuid};
+    }), "the proxy reader was rejected");
+    const auto ask = [](const char *request) { return std::string(service(request, serviceData)); };
+    require(ask("2535\n{\"Ip\":\n1}") == "203.0.113.7\n2535" && read.tokenXuid == "2535"
+            && read.clientData == "{\"Ip\":\n1}", "the login or the player was cut wrong");
+    require(ask("\n[]") == "203.0.113.7\n" && read.tokenXuid.empty(), "a login without a token XUID was misread");
+    require(ask("\n{}").empty() && ask("").empty(), "an unread login got a player");
+    services.withdraw("falcon:proxy-login");
+
     failLoad = true;
     lifecycle.onLoad(lifecycle.userData);
     require(lifecycle.onEnable(lifecycle.userData) == 0 && !ranEnable, "onEnable ran after a failed onLoad");
