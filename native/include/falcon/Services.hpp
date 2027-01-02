@@ -2,12 +2,18 @@
 
 #include "falcon/Api.hpp"
 #include "falcon/Events.hpp"
+#include "falcon/ServiceValues.hpp"
 
+#include <array>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace falcon {
     class CustomEvent : public Event {
@@ -63,14 +69,33 @@ namespace falcon {
             if (!detail::onServerThread("provide must run on the server thread"))
                 return false;
             auto stored = std::make_shared<detail::Callback<Handler>>(std::move(handler));
-            const auto [slot, inserted] = detail::gServices.try_emplace(name);
-            if (detail::api().registerService(detail::plugin(), name.c_str(), &serve, stored.get()) == 0) {
-                if (inserted)
-                    detail::gServices.erase(slot);
+            void *userData = stored.get();
+            return store(name, std::move(stored), [&] {
+                return detail::api().registerService(detail::plugin(), name.c_str(), &serve, userData);
+            });
+        }
+
+        /** False on a server older than provideValues and the call that passes values. */
+        static bool valuesAvailable() {
+            return detail::offers(&FalconServerApi::callServiceValues);
+        }
+
+        /**
+         * A service that takes numbers, texts, arrays and objects as they are, from a const ServiceArguments &, and
+         * returns one of them or nothing. The text call reaches it too, with its request as the one argument.
+         */
+        template<typename ValueHandler>
+        bool provideValues(const std::string &name, ValueHandler handler) const {
+            static_assert(std::is_invocable_v<ValueHandler &, const ServiceArguments &>,
+                          "The handler takes a const falcon::ServiceArguments &");
+            if (!valuesAvailable() || !detail::onServerThread("provideValues must run on the server thread"))
                 return false;
-            }
-            auto previous = std::exchange(slot->second, std::move(stored));
-            return true;
+            auto stored = std::make_shared<detail::Callback<ValueHandler>>(std::move(handler));
+            void *userData = stored.get();
+            return store(name, std::move(stored), [&] {
+                return detail::api().registerServiceValues(detail::plugin(), name.c_str(), &serveValues<ValueHandler>,
+                                                           userData);
+            });
         }
 
         /**
@@ -113,6 +138,33 @@ namespace falcon {
             return detail::text(response);
         }
 
+        /**
+         * Passes the arguments as they are, objects by reference, and returns the answer as a Result: empty when there
+         * is none or when it has another type. call<void> returns whether the service answered. A service of provide
+         * gets a lone text as it is, and anything else as a JSON array.
+         */
+        template<typename Result, typename... Arguments>
+        auto call(const detail::ServiceName &name, const Arguments &...arguments) const {
+            constexpr size_t COUNT = sizeof...(Arguments);
+            [[maybe_unused]] std::array<std::vector<FalconServiceText>, COUNT> texts;
+            [[maybe_unused]] size_t next = 0;
+            // braces: evaluated from left to right
+            const std::array<FalconServiceValue, COUNT> values{detail::lowerService(arguments, texts[next++])...};
+            if constexpr (std::is_void_v<Result>) {
+                return valuesAvailable()
+                       && detail::api().callServiceValues(name.text(), values.data(), (uint32_t) COUNT, nullptr,
+                                                          nullptr) != 0;
+            } else {
+                detail::ServiceAnswer<Result> answer;
+                if (valuesAvailable())
+                    detail::api().callServiceValues(name.text(), values.data(), (uint32_t) COUNT,
+                                                    &detail::ServiceAnswer<Result>::receive, &answer);
+                if (answer.mFailure != nullptr)
+                    std::rethrow_exception(answer.mFailure);
+                return std::move(answer.mValue);
+            }
+        }
+
         /** The subscription ends with events().off or off. */
         uint64_t on(const std::string &name, CustomHandler handler, EventPriority priority = EventPriority::Normal,
                     bool ignoreCancelled = false) const {
@@ -139,6 +191,38 @@ namespace falcon {
         }
 
     private:
+        // a running handler keeps its own callback: the previous one may be it
+        template<typename Register>
+        static bool store(const std::string &name, std::shared_ptr<void> handler, Register &&registerHandler) {
+            const auto [slot, inserted] = detail::gServices.try_emplace(name);
+            if (registerHandler() == 0) {
+                if (inserted)
+                    detail::gServices.erase(slot);
+                return false;
+            }
+            auto previous = std::exchange(slot->second, std::move(handler));
+            return true;
+        }
+
+        template<typename ValueHandler>
+        static void serveValues(const FalconServiceValue *arguments, uint32_t count, FalconServiceReply reply,
+                                void *replyData, void *userData) {
+            detail::guarded("A service handler threw an exception", [&] {
+                auto callback = static_cast<detail::Callback<ValueHandler> *>(userData)->shared_from_this();
+                const ServiceArguments values(arguments, count);
+                std::vector<FalconServiceText> texts;
+                if constexpr (std::is_void_v<std::invoke_result_t<ValueHandler &, const ServiceArguments &>>) {
+                    callback->mHandler(values);
+                    const FalconServiceValue nothing = detail::lowerService(nullptr, texts);
+                    reply(&nothing, replyData);
+                } else {
+                    const auto &answer = callback->mHandler(values);
+                    const FalconServiceValue value = detail::lowerService(answer, texts);
+                    reply(&value, replyData);
+                }
+            });
+        }
+
         static const char *serve(const char *request, void *userData) {
             std::string value;
             detail::guarded("A service handler threw an exception", [&] {

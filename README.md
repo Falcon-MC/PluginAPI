@@ -176,6 +176,27 @@ A service belongs to the plugin that provided it and disappears when that plugin
 fire custom events from the main thread. Custom events are matched by name: subscribe with `services().on(name,
 ...)`; `events().on<CustomEvent>` is refused at compile time in C++ and throws in Java.
 
+A service called often takes values instead of a text: numbers, texts and arrays go from one plugin to the other as they
+are, with nothing to write or parse, between C++, Java and Wasm. `call` then names the type of the answer:
+
+```cpp
+services().provideValues("economy:pay", [this](const falcon::ServiceArguments &arguments) {
+    const auto player = arguments.get<std::string_view>(0);
+    const auto amount = arguments.get<int64_t>(1);
+    return player && amount && pay(*player, *amount);
+});
+
+std::optional<bool> paid = services().call<bool>("economy:pay", "Steve", 50);
+```
+
+```java
+Optional<Boolean> paid = services().call("economy:pay", Boolean.class, "Steve", 50);
+```
+
+Two C++ plugins can also pass a `struct`, a `class` or an STL container by reference.
+[docs/service-values.md](docs/service-values.md) has the types, the rules for objects and pointers, and how text calls
+and value calls reach each other.
+
 ### Players behind a proxy
 
 With `proxy-mode` on, players join through a proxy. The server checks that the login comes from one of

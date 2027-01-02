@@ -1055,12 +1055,35 @@ interface permissions {
 }
 
 interface services {
+    /// In the order of the `FALCON_SERVICE_VALUE_*` values. A C++ object stays out of the sandbox: it arrives as `none`.
+    variant service-value {
+        none,
+        boolean(bool),
+        integer(s64),
+        number(f64),
+        text(string),
+        bytes(list<u8>),
+        ints(list<s32>),
+        longs(list<s64>),
+        floats(list<f32>),
+        doubles(list<f64>),
+        texts(list<string>),
+    }
+
+    type service-values = list<service-value>;
+
     /// `on-service` is called with `name` when a plugin calls the service.
     register-service: func(name: string) -> bool;
     unregister-service: func(name: string);
     has-service: func(name: string) -> bool;
     service-provider: func(name: string) -> option<string>;
     call-service: func(name: string, request: string) -> option<string>;
+    /// The same with values instead of a text: `on-service-values` is called. `call-service` reaches it too, with the
+    /// request as its one `text`.
+    register-service-values: func(name: string) -> bool;
+    /// 255 arguments at most. A service of `register-service` gets a lone `text` as it is, and anything else as a JSON
+    /// array. `none` when no service answered.
+    call-service-values: func(name: string, arguments: service-values) -> option<service-value>;
 }
 
 /// Crafting table recipes. Shaped ingredients go row by row, width x height of them, an empty string for an empty
@@ -1200,6 +1223,7 @@ interface middlewares {
 /// The functions the server calls: `FalconPluginCallbacks` and the C handler callbacks.
 interface plugin {
     use types.{player, entity, item, block-pos};
+    use services.{service-value, service-values};
 
     on-load: func();
     on-enable: func() -> bool;
@@ -1208,6 +1232,7 @@ interface plugin {
     on-command: func(handler: u32, arguments: list<string>) -> bool;
     on-task: func(token: u64);
     on-service: func(name: string, request: string) -> string;
+    on-service-values: func(name: string, arguments: service-values) -> service-value;
     on-item-use: func(handler: u32, player: player, item: borrow<item>) -> bool;
     on-item-use-on-block: func(handler: u32, player: player, item: borrow<item>, position: block-pos, face: u32) -> bool;
     on-block-interact: func(handler: u32, player: player, position: block-pos, face: u32) -> bool;
