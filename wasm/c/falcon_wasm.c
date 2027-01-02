@@ -214,6 +214,15 @@ void exports_falcon_plugin_plugin_on_service(falcon_plugin_string_t *name, falco
 }
 
 __attribute__((weak))
+void exports_falcon_plugin_plugin_on_service_values(falcon_plugin_string_t *name,
+                                                    exports_falcon_plugin_plugin_service_values_t *arguments,
+                                                    exports_falcon_plugin_plugin_service_value_t *ret) {
+    falcon_plugin_string_free(name);
+    (void) arguments;
+    ret->tag = FALCON_SERVICE_VALUE_NULL;
+}
+
+__attribute__((weak))
 bool exports_falcon_plugin_plugin_on_item_use(uint32_t handler, exports_falcon_plugin_plugin_player_t player,
                                               exports_falcon_plugin_plugin_borrow_item_t item) {
     (void) handler;
