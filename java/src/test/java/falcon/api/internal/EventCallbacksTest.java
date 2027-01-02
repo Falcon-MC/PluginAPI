@@ -60,12 +60,14 @@ public final class EventCallbacksTest {
                     Upcalls.stub(LOOKUP, "createWorld", FalconAbi.ServerApi.SERVER_CREATE_WORLD_FUNCTION));
             MiddlewaresTest.fill(table);
             ServiceValuesTest.fill(table);
+            ConfigFilesTest.fill(table);
             Interop.bind(table);
             runCases();
             failedActivationReleasesCallbacks(arena, table);
             generatorsFillChunks();
             MiddlewaresTest.run();
             ServiceValuesTest.run();
+            ConfigFilesTest.run();
         }
     }
 

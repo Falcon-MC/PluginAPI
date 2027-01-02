@@ -506,4 +506,10 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_SERVICE_VALUE_OBJECT 11u
 #define FALCON_SERVICE_VALUE_MUTABLE_OBJECT 12u
 
+#define FALCON_CONFIG_YAML 0u
+#define FALCON_CONFIG_JSON 1u
+#define FALCON_CONFIG_TOML 2u
+#define FALCON_CONFIG_INI 3u
+#define FALCON_CONFIG_OLD 4u
+
 #endif

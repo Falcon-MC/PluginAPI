@@ -345,6 +345,74 @@ Java plugins reach the same store through `plugin.data()`. `Item::nbt` and `Item
 item's whole tag as little-endian NBT, the game's own format. `Entity::nbt` returns what the server would save
 for an entity, and `Entity::setNbt` loads a mob or any other non-player entity back from such data.
 
+### Configuration files
+
+`openConfig` reads a `.yml`, `.yaml`, `.json`, `.toml` or `.ini` file of the data folder, into a struct whose fields carry
+their key as a label:
+
+```cpp
+struct Quest : falcon::ConfigStruct<Quest> {
+    struct Objective : falcon::ConfigStruct<Objective> {
+        FALCON_CONFIG(type, "type", "what to do", falcon::Choices{"mine", "kill"})
+        std::string type;
+
+        FALCON_CONFIG(amount, "amount", "how many times", falcon::Default{1}, falcon::Range{1, 10000})
+        int amount = 1;
+    };
+
+    FALCON_CONFIG(name, "name", "shown to the player")
+    std::string name;
+
+    FALCON_CONFIG(objective, "objective", nullptr)                // no description
+    Objective objective;
+};
+
+falcon::ConfigFile<Quest> quest = openConfig<Quest>("quests/first.yml");
+quest->objective.amount = 64;
+quest.save();
+```
+
+```java
+public record Quest(@ConfigKey(description = "shown to the player") String name,
+                    @ConfigKey(value = "objective.type", choices = {"mine", "kill"}) String type,
+                    @ConfigKey(value = "objective.amount", fallback = "1", min = 1) int amount) {
+}
+
+ConfigFile<Quest> quest = openConfig("quests/first.yml", Quest.class);
+```
+
+or, without a type, into a map to read freely:
+
+```cpp
+falcon::ConfigFile<> file = openConfig("messages.yml");
+int amount = file->get("objective.amount", 1);                  // 1 when it is missing
+auto lore = file->get<std::vector<std::string>>("lore");        // an error when it is missing
+for (const auto &[key, value]: file->entries()) { /* ... */ }
+```
+
+- **Errors.** Everything wrong is a `ConfigError` (`ConfigException` in Java) that says where:
+  `quests/first.yml:4: objective.amount: expected a number from 1 to 10000`. A key no label has is one too, and so is a
+  value of another type, even where there is a default. Catch it for each file to go on with the others; `configNames`
+  lists the ones of a folder.
+- **Types.** Numbers, `bool`, `std::string`, `std::optional`, `std::vector`, `std::map` and `std::unordered_map` with a
+  text or a whole number as the key, `ConfigNode`, other labelled structs, and all of these in each other. An enum needs
+  its names, before the struct: `FALCON_CONFIG_ENUM(Goal, {Goal::Mine, "mine"}, {Goal::KillMob, "kill-mob"})`. Specialize
+  `falcon::ConfigType` for your own type and `falcon::ConfigKey` for your own key. Java reads records, enums, `List`,
+  `Map` and `Optional`.
+- **Defaults.** A field without a `Default` has to be in the file. `Default{}` keeps what the struct starts with. When
+  there is no file the value is the defaults, and `save()` makes the file.
+- **Saving.** `save()` writes only when something changed. It then writes the whole file again: the descriptions of the
+  labels become comments (JSON has none), the comments someone added by hand are lost.
+- **Formats.** INI holds texts, numbers and booleans in one level of sections, and TOML no empty value: saving anything
+  else there is an error. YAML follows 1.2, where `yes` and `no` are texts; a `bool` takes them anyway. Anchors and `<<`
+  work, a file has one document. Dates are texts, and infinite numbers are refused. A file always starts with keys.
+- **Wasm** plugins call `config-read` and `config-write`, which turn a text into JSON and back.
+
+`config()` is still the flat `config.yml` of before, read line by line. Not all of those files mean the same in YAML:
+`message: Hello: you` is an error there and `color: #ff0000` a comment. To read one into a struct or a map, ask for the
+old format: `openConfig<Settings>("config.yml", falcon::ConfigFormat::Old)`, or `ConfigFormat.OLD` in Java. It has no
+lists. `examples/native/QuestPlugin` is a complete plugin.
+
 ### Typed commands, running commands and recipes
 
 An overload gives a command typed parameters that the client shows and completes; enum parameters list their
