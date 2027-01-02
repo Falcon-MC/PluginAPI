@@ -205,6 +205,16 @@ namespace falcon {
                 throw ConfigError(error->get<std::string>(), path, node.get("line", 0), node.get("path", ""));
             return node;
         }
+
+        /** The values of an answer of configRead, each with its place in the file. */
+        inline ConfigNode configValues(const char *answer, const std::string &path) {
+            const ConfigNode given = configAnswer(answer, path);
+            ConfigNode node = given.get<ConfigNode>("value");
+            size_t next = 0;
+            ConfigAccess::place(node, std::make_shared<const std::string>(path), given.get<std::vector<int>>("lines"),
+                                next, "");
+            return node;
+        }
     }
 
     /**
@@ -240,11 +250,7 @@ namespace falcon {
             if (text.find('\0') != std::string::npos)
                 throw ConfigError("the file is not a text", mName);
 
-            const ConfigNode answer = detail::configAnswer(detail::api().configRead(mFormat, text.c_str()), mName);
-            ConfigNode node = answer.get<ConfigNode>("value");
-            size_t next = 0;
-            detail::ConfigAccess::place(node, std::make_shared<const std::string>(mName),
-                                        answer.get<std::vector<int>>("lines"), next, "");
+            ConfigNode node = detail::configValues(detail::api().configRead(mFormat, text.c_str()), mName);
             mValue = node.get<T>();
             mOnDisk = std::move(node);
             return true;
