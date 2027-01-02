@@ -1,4 +1,5 @@
 #include "falcon/ConfigFile.hpp"
+#include "falcon/Recipes.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -195,6 +196,61 @@ namespace {
         require(asked.find(R"("spawn":{"x":1.0,"delay":{"seconds":8}})") != std::string::npos, "written: " + asked);
     }
 
+    struct RecipeList : falcon::ConfigStruct<RecipeList> {
+        FALCON_CONFIG(recipes, "recipes", nullptr, falcon::Default{})
+        std::vector<falcon::Recipe> recipes;
+    };
+
+    void recipes(const std::string &folder) {
+        const std::string path = folder + "/recipes.yml";
+        write(path, "the text");
+        answer = R"({"value":{"recipes":[{"identifier":"a:gem","type":"furnace","tags":["furnace","a:forge"],)"
+                 R"("input":{"item":"a:ore"},"result":{"item":"a:gem","count":2}}]},)"
+                 R"("lines":[1,1,2,2,3,4,4,4,5,5,6,6,6]})";
+        falcon::ConfigFile<RecipeList> file(path, "recipes.yml");
+        require(file.load() && file->recipes.size() == 1, "the recipes were not read");
+        falcon::Recipe &recipe = file->recipes.front();
+        require(recipe.identifier == "a:gem" && recipe.type == falcon::RecipeType::Furnace && recipe.hasTag("a:forge")
+                        && recipe.width() == 0 && recipe.input.identifier == "a:ore"
+                        && recipe.input.data == falcon::RecipeItem::ANY_DATA && recipe.input.count == 1
+                        && recipe.result.count == 2 && recipe.experience == 0,
+                "a recipe was not filled");
+
+        recipe.experience = 1.5f;
+        file.save();
+        require(asked.find(R"("type":"furnace","tags":["furnace","a:forge"],)"
+                           R"("input":{"item":"a:ore","data":-1,"count":1},)"
+                           R"("result":{"item":"a:gem","data":-1,"count":2},"experience":1.5)")
+                        != std::string::npos,
+                "written: " + asked);
+
+        const std::string shaped =
+                R"({"value":{"recipes":[{"identifier":"a:pick","type":"shaped","tags":["crafting_table"],)"
+                R"("pattern":["XXX"," #"],"key":{"X":{"item":"a:gem"},"#":{"item":"stick"}},)"
+                R"("result":{"item":"a:pick"}}]},"lines":[1,1,2,2,3,4,4,5,5,5,6,6,6,6,6,7,7]})";
+        answer = shaped;
+        file.load();
+        const falcon::Recipe &pick = file->recipes.at(0);
+        const std::vector<falcon::RecipeItem> slots = pick.slots();
+        require(pick.width() == 3 && pick.height() == 2 && slots.size() == 6 && slots[2].identifier == "a:gem"
+                        && slots[3].identifier.empty() && slots[4].identifier == "stick" && slots[5].identifier.empty(),
+                "the size does not come from the pattern");
+        answer = std::string(shaped).replace(shaped.find(R"("#":)"), 4, R"("Y":)");
+        refuses("recipes.yml:5: recipes[0].pattern: the key has no \"#\"", [&] { file.load(); });
+
+        answer = R"({"value":{"recipes":[{"identifier":"a:gem","type":"brewing","tags":[],"input":{"item":"a:ore"},)"
+                 R"("result":{"item":"a:gem"}}]},"lines":[1,1,2,2,3,4,5,5,6,6]})";
+        refuses("recipes.yml:2: recipes[0]: a brewing recipe needs reagent", [&] { file.load(); });
+        answer = R"({"value":{"recipes":[{"identifier":"a:gem","type":"furnace","tags":[],"ingredients":[],)"
+                 R"("input":{"item":"a:ore"},"result":{"item":"a:gem"}}]},"lines":[1,1,2,2,3,4,5,6,6,7,7]})";
+        refuses("recipes.yml:5: recipes[0].ingredients: a furnace recipe has none", [&] { file.load(); });
+
+        answer = R"({"value":{"recipes":[{"identifier":"a:gem","type":"oven"}]},"lines":[1,1,2,2,3]})";
+        refuses("recipes.yml:3: recipes[0].type: expected shaped, shapeless, furnace, brewing, stonecutter, smithing, "
+                "found the text \"oven\"",
+                [&] { file.load(); });
+    }
+
     struct Old : falcon::ConfigStruct<Old> {
         FALCON_CONFIG(color, "color", "")
         std::string color;
@@ -388,6 +444,7 @@ int main() {
         rawValues(folder);
         structuredValues(folder);
         structsInStructs(folder);
+        recipes(folder);
         mapsOfAnyKey(folder);
         enums(folder);
         oldFormat(folder);

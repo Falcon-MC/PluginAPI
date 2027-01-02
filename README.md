@@ -488,8 +488,8 @@ falcon_branched("kit", "Gives kits", FALCON_PLUGIN_TYPES_COMMAND_PERMISSION_ANY)
 falcon_branch_permission(falcon_branch("kit", "<targets: target> ban [reason: message]", ban), "kit.ban");
 ```
 
-Recipes are crafting table recipes, shaped or shapeless; players online get the new recipe book at once. A vanilla
-crafting recipe is removed by its identifier until the server restarts:
+Recipes are those of crafting tables, furnaces and brewing stands; players online get the new recipe book at once. A
+recipe of the game is removed by its identifier until the plugin is disabled:
 
 ```cpp
 falcon::Recipes::addShaped("myplugin:emerald_block", 2, 2,
@@ -497,6 +497,60 @@ falcon::Recipes::addShaped("myplugin:emerald_block", 2, 2,
                            "minecraft:emerald_block");
 falcon::Recipes::addShapeless("myplugin:dye", {"minecraft:dandelion"}, "minecraft:yellow_dye", 2);
 falcon::Recipes::remove("myplugin:dye");
+```
+
+The tags of a recipe are the blocks that make it, and any tag of your own to find it again. A block of the game only
+reads its own tag, and only on its type of recipe: a furnace tag is refused on a potion. Recipes are found by tag, by
+the name of a block or by identifier, and the ones of the game can be given tags too:
+
+```cpp
+using namespace falcon;
+
+Recipes::addFurnace("myplugin:ruby", "myplugin:ruby_ore", "myplugin:ruby",
+                    {RecipeTag::Furnace, RecipeTag::BlastFurnace, "myplugin:forge"}, 1, 1.0f);
+// an awkward potion and a ruby give a potion of strength
+Recipes::addBrewing("myplugin:rage", {"minecraft:potion", 4}, "myplugin:ruby", {"minecraft:potion", 31});
+
+Recipes::addTag("minecraft:furnace_beef", RecipeTag::BlastFurnace);
+Recipes::removeTag("minecraft:furnace_beef", RecipeTag::Smoker);
+for (const Recipe &recipe: Recipes::withTag("myplugin:forge"))
+    logger().info(recipe.identifier);
+```
+
+`Recipe` is a labelled struct, and a record in Java: a [configuration file](#configuration-files) can hold recipes.
+
+```yaml
+recipes:
+  - identifier: myplugin:ruby
+    type: furnace                     # shaped, shapeless, furnace or brewing
+    tags: [furnace, blast_furnace, "myplugin:forge"]
+    input: {item: "myplugin:ruby_ore"}
+    result: {item: "myplugin:ruby", count: 2}
+    experience: 1.0
+  - identifier: myplugin:ruby_pickaxe
+    type: shaped
+    tags: [crafting_table]
+    pattern: ["XXX", " # ", " # "]
+    key:
+      X: {item: "myplugin:ruby"}
+      "#": {item: "minecraft:stick"}
+    result: {item: "myplugin:ruby_pickaxe"}
+```
+
+Each type takes the fields it has in a behavior pack: `pattern` and `key` when it is shaped, `ingredients` when it is
+shapeless, `input` for a furnace, `input` (the potion) and `reagent` for brewing. The result is always `result`. The
+size of a shaped recipe is the one of its pattern, a shorter row is filled with spaces and a space is an empty cell. A
+symbol the key does not have is an error.
+
+```cpp
+struct RecipeList : falcon::ConfigStruct<RecipeList> {
+    FALCON_CONFIG(recipes, "recipes", nullptr, falcon::Default{})
+    std::vector<falcon::Recipe> recipes;
+};
+
+falcon::ConfigFile<RecipeList> file = openConfig<RecipeList>("recipes.yml");
+for (const falcon::Recipe &recipe: file->recipes)
+    falcon::Recipes::add(recipe);
 ```
 
 ### World

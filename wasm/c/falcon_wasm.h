@@ -506,6 +506,22 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_SERVICE_VALUE_OBJECT 11u
 #define FALCON_SERVICE_VALUE_MUTABLE_OBJECT 12u
 
+#define FALCON_RECIPE_SHAPED 0u
+#define FALCON_RECIPE_SHAPELESS 1u
+#define FALCON_RECIPE_FURNACE 2u
+#define FALCON_RECIPE_BREWING 3u
+#define FALCON_RECIPE_STONECUTTER 4u
+#define FALCON_RECIPE_SMITHING 5u
+#define FALCON_RECIPE_TAG_CRAFTING_TABLE "crafting_table"
+#define FALCON_RECIPE_TAG_FURNACE "furnace"
+#define FALCON_RECIPE_TAG_BLAST_FURNACE "blast_furnace"
+#define FALCON_RECIPE_TAG_SMOKER "smoker"
+#define FALCON_RECIPE_TAG_CAMPFIRE "campfire"
+#define FALCON_RECIPE_TAG_SOUL_CAMPFIRE "soul_campfire"
+#define FALCON_RECIPE_TAG_BREWING_STAND "brewing_stand"
+#define FALCON_RECIPE_TAG_STONECUTTER "stonecutter"
+#define FALCON_RECIPE_TAG_SMITHING_TABLE "smithing_table"
+
 #define FALCON_CONFIG_YAML 0u
 #define FALCON_CONFIG_JSON 1u
 #define FALCON_CONFIG_TOML 2u

@@ -1,5 +1,8 @@
 package falcon.api.internal;
 
+import falcon.api.Recipe;
+import falcon.api.RecipeItem;
+import falcon.api.RecipeTag;
 import falcon.api.config.ConfigException;
 import falcon.api.config.ConfigFile;
 import falcon.api.config.ConfigFormat;
@@ -62,6 +65,7 @@ public final class ConfigFilesTest {
         Path folder = Files.createTempDirectory("falcon-config-files");
         rawValues(folder);
         records(folder);
+        recipes(folder);
         oldFormat(folder);
         refuses("a.txt: expected a .yml, .yaml, .json, .toml or .ini file",
                 () -> new ConfigFile<>(Path.of("a.txt"), "a.txt", ConfigNode.class));
@@ -138,6 +142,35 @@ public final class ConfigFilesTest {
         require(file.value().equals(quest), "a refused file replaced the value");
         file.set(new Quest("N", Goal.MINE, List.of(new Lot("a", 100)), Map.of(), Optional.empty(), new Quest.Delay(1)));
         refuses("quests/first.toml: lots: count: expected a number from 1 to 64", file::save);
+    }
+
+    record RecipeList(List<Recipe> recipes) {
+    }
+
+    private static void recipes(Path folder) throws Exception {
+        Path path = folder.resolve("recipes.yml");
+        Files.writeString(path, "the text");
+        answer = "{\"value\":{\"recipes\":[{\"identifier\":\"a:gem\",\"type\":\"furnace\",\"tags\":[\"furnace\",\"a:forge\"],"
+                + "\"input\":{\"item\":\"a:ore\"},\"result\":{\"item\":\"a:gem\",\"count\":2}}]},"
+                + "\"lines\":[1,1,2,2,3,4,4,4,5,5,6,6,6]}";
+        ConfigFile<RecipeList> file = new ConfigFile<>(path, "recipes.yml", RecipeList.class);
+        Recipe expected = Recipe.furnace("a:gem", List.of(RecipeTag.FURNACE, "a:forge"), new RecipeItem("a:ore"),
+                new RecipeItem("a:gem", RecipeItem.ANY_DATA, 2), 0);
+        require(file.load() && file.value().recipes().equals(List.of(expected)),
+                "a recipe was not filled: " + file.value());
+
+        answer = "{\"value\":{\"recipes\":[{\"identifier\":\"a:pick\",\"type\":\"shaped\",\"tags\":[\"crafting_table\"],"
+                + "\"pattern\":[\"XXX\",\" #\"],\"key\":{\"X\":{\"item\":\"a:gem\"},\"#\":{\"item\":\"stick\"}},"
+                + "\"result\":{\"item\":\"a:pick\"}}]},\"lines\":[1,1,2,2,3,4,4,5,5,5,6,6,6,6,6,7,7]}";
+        file.load();
+        Recipe shaped = file.value().recipes().get(0);
+        RecipeItem empty = new RecipeItem("");
+        RecipeItem gem = new RecipeItem("a:gem");
+        require(shaped.width() == 3 && shaped.height() == 2
+                        && shaped.slots().equals(List.of(gem, gem, gem, empty, new RecipeItem("stick"), empty)),
+                "the size does not come from the pattern: " + shaped.slots());
+        answer = answer.replace("\"#\":", "\"Y\":");
+        refuses("recipes.yml:2: recipes[0]: the key has no \"#\"", file::load);
     }
 
     record Old(String color, @ConfigKey(min = 1, max = 9) int id, double rate, boolean on) {
