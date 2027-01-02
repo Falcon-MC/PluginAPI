@@ -383,7 +383,8 @@ for (const auto &[key, value]: file->entries()) { /* ... */ }
 - **Saving.** `save()` writes only when something changed. It then writes the whole file again: the descriptions of the
   labels become comments (JSON has none), the comments someone added by hand are lost.
 - **Formats.** INI holds texts, numbers and booleans in one level of sections, and TOML no empty value: saving anything
-  else there is an error. YAML follows 1.2, where `yes` and `no` are texts; a `bool` takes them anyway. Dates are texts.
+  else there is an error. YAML follows 1.2, where `yes` and `no` are texts; a `bool` takes them anyway. Anchors and `<<`
+  work, a file has one document. Dates are texts, and infinite numbers are refused. A file always starts with keys.
 - **Wasm** plugins call `config-read` and `config-write`, which turn a text into JSON and back.
 
 `config()` is still the flat `config.yml` of before, read line by line. `examples/native/QuestPlugin` is a complete
