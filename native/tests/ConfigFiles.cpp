@@ -195,6 +195,53 @@ namespace {
         require(asked.find(R"("spawn":{"x":1.0,"delay":{"seconds":8}})") != std::string::npos, "written: " + asked);
     }
 
+    enum class Goal { Mine = 3, KillMob };
+    FALCON_CONFIG_ENUM(Goal, {Goal::Mine, "mine"}, {Goal::KillMob, "kill-mob"})
+
+    struct Task : falcon::ConfigStruct<Task> {
+        FALCON_CONFIG(goal, "goal", "what to do", falcon::Default{Goal::KillMob})
+        Goal goal = Goal::Mine;
+
+        FALCON_CONFIG(next, "next", "", falcon::Default{})
+        std::vector<Goal> next;
+
+        FALCON_CONFIG(points, "points", "", falcon::Default{})
+        std::map<Goal, int> points;
+
+        FALCON_CONFIG(last, "last", "")
+        std::optional<Goal> last;
+    };
+
+    void enums(const std::string &folder) {
+        falcon::ConfigFile<Task> file(folder + "/task.yml", "task.yml");
+        require(!file.load() && file->goal == Goal::KillMob, "the default of an enum");
+        const falcon::ConfigLabel label = Task::labels()[0];
+        require(label.type == falcon::ConfigNode::Type::String && label.fallback->get<std::string>() == "kill-mob"
+                        && label.choices == std::vector<std::string>{"mine", "kill-mob"},
+                "the label of an enum");
+
+        file->next = {Goal::Mine};
+        file->points[Goal::KillMob] = 5;
+        file.save();
+        require(asked == R"(0:{"value":{"goal":"kill-mob","next":["mine"],"points":{"kill-mob":5}},)"
+                         R"("comments":["","what to do: mine, kill-mob","","","",""]})",
+                "written: " + asked);
+
+        answer = R"({"value":{"goal":"mine","next":["kill-mob"],"points":{"mine":2},"last":"mine"},"lines":[1,1,2,2,3,4,5]})";
+        require(file.load() && file->goal == Goal::Mine && file->next == std::vector<Goal>{Goal::KillMob}
+                        && file->points.at(Goal::Mine) == 2 && file->last == Goal::Mine,
+                "an enum was not read");
+
+        answer = R"({"value":{"goal":"kil-mob"},"lines":[1,3]})";
+        refuses("task.yml:3: goal: expected mine, kill-mob, found the text \"kil-mob\"", [&] { file.load(); });
+        answer = R"({"value":{"goal":1},"lines":[1,3]})";
+        refuses("task.yml:3: goal: expected a text, found the number 1: put it between quotes", [&] { file.load(); });
+        answer = R"({"value":{"points":{"run":1}},"lines":[1,1,2]})";
+        refuses("task.yml:2: points.run: this key is not one of mine, kill-mob", [&] { file.load(); });
+        file->goal = static_cast<Goal>(9);
+        refuses("task.yml: goal: this value of the enum has no name in its FALCON_CONFIG_ENUM", [&] { file.save(); });
+    }
+
     void mapsOfAnyKey(const std::string &folder) {
         falcon::ConfigFile<std::map<int, Lot>> levels(folder + "/levels.yml", "levels.yml");
         write(levels.path(), "the text");
@@ -302,6 +349,7 @@ int main() {
         structuredValues(folder);
         structsInStructs(folder);
         mapsOfAnyKey(folder);
+        enums(folder);
         refuses("a.txt: expected a .yml, .yaml, .json, .toml or .ini file", [] { falcon::ConfigFile<> file("a.txt"); });
         api.size = offsetof(FalconServerApi, configRead);
         refuses("a.yml: this server is too old to read configuration files",

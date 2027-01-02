@@ -374,7 +374,8 @@ for (const auto &[key, value]: file->entries()) { /* ... */ }
   value of another type, even where there is a default. Catch it for each file to go on with the others; `configNames`
   lists the ones of a folder.
 - **Types.** Numbers, `bool`, `std::string`, `std::optional`, `std::vector`, `std::map` and `std::unordered_map` with a
-  text or a whole number as the key, `ConfigNode`, other labelled structs, and all of these in each other. Specialize
+  text or a whole number as the key, `ConfigNode`, other labelled structs, and all of these in each other. An enum needs
+  its names, before the struct: `FALCON_CONFIG_ENUM(Goal, {Goal::Mine, "mine"}, {Goal::KillMob, "kill-mob"})`. Specialize
   `falcon::ConfigType` for your own type and `falcon::ConfigKey` for your own key. Java reads records, enums, `List`,
   `Map` and `Optional`.
 - **Defaults.** A field without a `Default` has to be in the file. `Default{}` keeps what the struct starts with. When

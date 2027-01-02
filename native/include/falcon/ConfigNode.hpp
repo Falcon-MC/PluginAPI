@@ -421,6 +421,36 @@ namespace falcon {
         struct ConfigUnknown : std::false_type {
         };
 
+        template<typename T, typename = void>
+        struct ConfigNamed : std::false_type {
+        };
+
+        // found in the namespace of the enum, where FALCON_CONFIG_ENUM puts it
+        template<typename T>
+        struct ConfigNamed<T, std::void_t<decltype(falconConfigNames(std::declval<T>()))>> : std::is_enum<T> {
+        };
+
+        template<typename T>
+        constexpr bool isConfigEnum() {
+            return ConfigNamed<T>::value;
+        }
+
+        template<typename T>
+        std::vector<std::string> configEnumNames() {
+            std::vector<std::string> names;
+            for (const auto &entry: falconConfigNames(T()))
+                names.push_back(entry.second);
+            return names;
+        }
+
+        template<typename T>
+        std::string configEnumText() {
+            std::string text;
+            for (const std::string &name: configEnumNames<T>())
+                text += (text.empty() ? "" : ", ") + name;
+            return text;
+        }
+
         template<typename T>
         struct ConfigOptional : std::false_type {
         };
@@ -459,8 +489,8 @@ namespace falcon {
     }
 
     /**
-     * A type as the key of a std::map or std::unordered_map: a text or a whole number. Specialize it for yours, with
-     * NAME, "a color" for example, for the error when read gives nothing.
+     * A type as the key of a std::map or std::unordered_map: a text, a whole number or an enum with names. Specialize it
+     * for yours, with NAME, "a color" for example, for the error when read gives nothing.
      */
     template<typename T, typename Enable>
     struct ConfigKey {
@@ -567,6 +597,42 @@ namespace falcon {
         }
     };
 
+    /** An enum with names, FALCON_CONFIG_ENUM: a text in the file. */
+    template<typename T>
+    struct ConfigType<T, std::enable_if_t<detail::isConfigEnum<T>()>> {
+        static T read(const ConfigNode &node) {
+            const std::optional<T> value = ConfigKey<T>::read(detail::ConfigAccess::text(node));
+            if (!value)
+                throw node.error("expected " + detail::configEnumText<T>() + ", found " + node.describe());
+            return *value;
+        }
+
+        static ConfigNode write(T value) {
+            return ConfigNode(ConfigKey<T>::write(value));
+        }
+    };
+
+    template<typename T>
+    struct ConfigKey<T, std::enable_if_t<detail::isConfigEnum<T>()>> {
+        inline static const std::string NAME = "one of " + detail::configEnumText<T>();
+
+        static std::optional<T> read(const std::string &text) {
+            for (const auto &entry: falconConfigNames(T())) {
+                if (entry.second == text)
+                    return entry.first;
+            }
+            return std::nullopt;
+        }
+
+        static std::string write(T value) {
+            for (const auto &entry: falconConfigNames(T())) {
+                if (entry.first == value)
+                    return entry.second;
+            }
+            throw ConfigError("this value of the enum has no name in its FALCON_CONFIG_ENUM");
+        }
+    };
+
     template<typename T>
     struct ConfigType<std::optional<T>> {
         static std::optional<T> read(const ConfigNode &node) {
@@ -607,3 +673,11 @@ namespace falcon {
             : detail::ConfigMapType<std::unordered_map<Key, T, Hash, Equal>> {
     };
 }
+
+// the names of an enum in the files, after the enum and in its namespace, not in a class:
+// FALCON_CONFIG_ENUM(Goal, {Goal::Mine, "mine"}, {Goal::KillMob, "kill-mob"})
+#define FALCON_CONFIG_ENUM(type, ...)                                                                                  \
+    inline const std::vector<std::pair<type, std::string>> &falconConfigNames(type) {                                  \
+        static const std::vector<std::pair<type, std::string>> names = {__VA_ARGS__};                                  \
+        return names;                                                                                                  \
+    }

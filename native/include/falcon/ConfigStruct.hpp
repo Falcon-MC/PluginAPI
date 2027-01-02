@@ -173,6 +173,8 @@ namespace falcon {
             // a struct in this one has defaults of its own
             if constexpr (detail::isConfigStruct<Member>())
                 field.mInitial = [member](T &value) { value.*member = Member::defaults(); };
+            if constexpr (detail::isConfigEnum<Member>())
+                field.mLabel.choices = detail::configEnumNames<Member>();
             (apply(field, member, attributes), ...);
             std::string comment = description;
             if (!field.mLabel.choices.empty())
@@ -181,11 +183,16 @@ namespace falcon {
             // not now: this runs while the library loads, where an exception ends the server
             field.mDescribe = [member, reset = field.mReset](ConfigLabel &label) {
                 if constexpr (detail::isConfigStruct<Member>()) {
+                    static_cast<void>(member);
                     label.type = ConfigNode::Type::Map;
                     if (reset)
                         label.fallback = ConfigNode::map();
                 } else {
-                    label.type = ConfigType<Member>::write(Member()).type();
+                    // the zero of an enum may have no name
+                    if constexpr (detail::isConfigEnum<Member>())
+                        label.type = ConfigNode::Type::String;
+                    else
+                        label.type = ConfigType<Member>::write(Member()).type();
                     if (reset && !label.fallback) {
                         T value{};
                         reset(value);
