@@ -276,8 +276,8 @@ namespace falcon {
                 throw ConfigError(error.what(), mName);
             }
             const std::string request = "{\"value\":" + value + ",\"comments\":[" + comments + "]}";
-            const std::string text = detail::configAnswer(
-                    detail::api().configWrite(mFormat, request.c_str()), mName).get<std::string>("text");
+            const ConfigNode answer = detail::configAnswer(detail::api().configWrite(mFormat, request.c_str()), mName);
+            const auto text = answer.get<std::string>("text");
 
             // in one step: a crash never leaves half a file
             const std::filesystem::path path(mPath);
