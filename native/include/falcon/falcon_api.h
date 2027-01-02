@@ -642,6 +642,53 @@ typedef struct FalconRecipeDescriptor {
     uint32_t resultCount;
 } FalconRecipeDescriptor;
 
+/* the stonecutter and smithing ones are only read: registerTaggedRecipe refuses them */
+typedef uint32_t FalconRecipeType;
+#define FALCON_RECIPE_SHAPED 0u
+#define FALCON_RECIPE_SHAPELESS 1u
+#define FALCON_RECIPE_FURNACE 2u
+#define FALCON_RECIPE_BREWING 3u
+#define FALCON_RECIPE_STONECUTTER 4u
+#define FALCON_RECIPE_SMITHING 5u
+
+/* The tags of the game's blocks, which make the recipes that carry them. Each goes with one type of recipe: the
+   crafting table with the shaped and shapeless ones, the furnaces and campfires with FALCON_RECIPE_FURNACE. Any other
+   text is a tag of a plugin: it goes on every type, and no block of the game reads it. */
+#define FALCON_RECIPE_TAG_CRAFTING_TABLE "crafting_table"
+#define FALCON_RECIPE_TAG_FURNACE "furnace"
+#define FALCON_RECIPE_TAG_BLAST_FURNACE "blast_furnace"
+#define FALCON_RECIPE_TAG_SMOKER "smoker"
+#define FALCON_RECIPE_TAG_CAMPFIRE "campfire"
+#define FALCON_RECIPE_TAG_SOUL_CAMPFIRE "soul_campfire"
+#define FALCON_RECIPE_TAG_BREWING_STAND "brewing_stand"
+#define FALCON_RECIPE_TAG_STONECUTTER "stonecutter"
+#define FALCON_RECIPE_TAG_SMITHING_TABLE "smithing_table"
+
+typedef struct FalconRecipeItem {
+    /* "" for an empty cell; "#minecraft:planks" for any item of that tag, in the recipes read only */
+    const char *identifier;
+    /* -1 for any */
+    int32_t data;
+    uint32_t count;
+} FalconRecipeItem;
+
+/* A recipe of any type. Shaped: width x height ingredients row by row, width and height being 0 for the other types.
+   Furnace: one ingredient. Brewing: the potion, then the reagent. Smithing: the template, the base, the addition, and
+   no result for a trim. */
+typedef struct FalconRecipe {
+    const char *identifier;
+    FalconRecipeType type;
+    const char *const *tags;
+    uint32_t tagCount;
+    uint32_t width;
+    uint32_t height;
+    const FalconRecipeItem *ingredients;
+    uint32_t ingredientCount;
+    FalconRecipeItem result;
+    /* furnaces only, for one result */
+    float experience;
+} FalconRecipe;
+
 typedef int (*FalconItemUseHandler)(FalconPlayer *player, FalconItem *item, void *userData);
 typedef int (*FalconItemUseOnBlockHandler)(FalconPlayer *player, FalconItem *item, FalconBlockPos position,
                                            uint32_t face, void *userData);
@@ -1937,6 +1984,27 @@ typedef struct FalconServerApi {
        order of the lines above, "" for none; comments may be left out, and JSON has none. Gives {"text":"..."}, or
        {"error":"...","path":"..."} for what the format cannot hold, a list in INI for example. */
     const char *(*configWrite)(FalconConfigFormat format, const char *json);
+
+    /* Main thread for all of these. Adds a recipe of a crafting table, a furnace or a brewing stand until its plugin is
+       disabled; it goes before the game's own for the same items, and removeRecipe removes it. 1 to 16 tags. The
+       ingredients count 1, and those of a shaped or shapeless recipe take any data. A potion of any data is given the
+       item of the result and keeps its data: the result then has data -1 too. Returns 0 for a taken identifier, an
+       unknown item or a tag of another type of recipe. */
+    int (*registerTaggedRecipe)(FalconPlugin *plugin, const FalconRecipe *recipe);
+    /* The recipes of the game, the packs and the plugins with that tag, NULL for all of them. A tag can be the name of
+       a block, lit or not: "minecraft:lit_smoker" reads as "smoker". The game gives one recipe per item of an item
+       tag: they are listed apart, as id, id#1, id#2. Its brewing recipes have no identifier, Falcon names them. */
+    uint32_t (*recipeCount)(const char *tag);
+    /* What out points to is borrowed until a recipe or a tag is added or removed. Returns 0 past the last one. */
+    int (*recipeAt)(const char *tag, uint32_t index, FalconRecipe *out);
+    int (*recipeFind)(const char *identifier, FalconRecipe *out);
+    /* Adds a tag to a recipe of anyone, the game's included, until the plugin is disabled: with the tag of a block,
+       that block makes the recipe. Returns 0 for an unknown recipe, a tag it already has or one of another type of
+       recipe. */
+    int (*recipeAddTag)(FalconPlugin *plugin, const char *identifier, const char *tag);
+    /* Takes back a tag this plugin added, or hides one the recipe came with until the plugin is disabled. Returns 0 for
+       one another plugin added. */
+    int (*recipeRemoveTag)(FalconPlugin *plugin, const char *identifier, const char *tag);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

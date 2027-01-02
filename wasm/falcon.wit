@@ -1106,8 +1106,44 @@ interface recipes {
     }
 
     register-recipe: func(recipe: recipe) -> bool;
-    /// A recipe of a plugin or a pack, or a vanilla crafting recipe by its identifier.
+    /// A recipe of a plugin, a pack or the game, from every block that makes it.
     remove-recipe: func(identifier: string) -> bool;
+
+    /// FALCON_RECIPE_SHAPED and the others: shaped, shapeless, furnace, brewing, then stonecutter and smithing, which
+    /// are only read.
+    type recipe-type = u32;
+
+    /// "" for an empty cell, "#minecraft:planks" for any item of that tag in the recipes read only. Data -1 is any.
+    record recipe-item {
+        identifier: string,
+        data: s32,
+        count: u32,
+    }
+
+    /// Furnace: one ingredient. Brewing: the potion, then the reagent. Smithing: the template, the base, the addition,
+    /// and an empty output for a trim.
+    record tagged-recipe {
+        identifier: string,
+        kind: recipe-type,
+        tags: list<string>,
+        width: u32,
+        height: u32,
+        ingredients: list<recipe-item>,
+        output: recipe-item,
+        experience: f32,
+    }
+
+    /// A recipe of a crafting table, a furnace or a brewing stand. A tag names a block of the game, such as
+    /// "blast_furnace", or is one of the plugin, such as "myplugin:forge". False for a tag of another type of recipe.
+    register-tagged-recipe: func(recipe: tagged-recipe) -> bool;
+    /// By tag or name of a block, lit or not; `none` for every recipe.
+    recipe-count: func(tag: option<string>) -> u32;
+    recipe-at: func(tag: option<string>, index: u32) -> option<tagged-recipe>;
+    recipe-find: func(identifier: string) -> option<tagged-recipe>;
+    /// On a recipe of anyone, the game's included, until the plugin is disabled. False for a tag of another type of
+    /// recipe.
+    recipe-add-tag: func(identifier: string, tag: string) -> bool;
+    recipe-remove-tag: func(identifier: string, tag: string) -> bool;
 }
 
 interface resource-packs {
