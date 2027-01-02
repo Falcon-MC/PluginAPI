@@ -491,4 +491,19 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_MIDDLEWARE_DROP 1u
 #define FALCON_MIDDLEWARE_DISCONNECT 2u
 
+/* the tag of a service-value; the objects never reach a guest */
+#define FALCON_SERVICE_VALUE_NULL 0u
+#define FALCON_SERVICE_VALUE_BOOL 1u
+#define FALCON_SERVICE_VALUE_INTEGER 2u
+#define FALCON_SERVICE_VALUE_NUMBER 3u
+#define FALCON_SERVICE_VALUE_TEXT 4u
+#define FALCON_SERVICE_VALUE_BYTES 5u
+#define FALCON_SERVICE_VALUE_INTS 6u
+#define FALCON_SERVICE_VALUE_LONGS 7u
+#define FALCON_SERVICE_VALUE_FLOATS 8u
+#define FALCON_SERVICE_VALUE_DOUBLES 9u
+#define FALCON_SERVICE_VALUE_TEXTS 10u
+#define FALCON_SERVICE_VALUE_OBJECT 11u
+#define FALCON_SERVICE_VALUE_MUTABLE_OBJECT 12u
+
 #endif

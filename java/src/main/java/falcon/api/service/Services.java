@@ -8,18 +8,28 @@ import falcon.api.internal.PluginContext;
 import falcon.api.internal.Upcalls;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.ToIntBiFunction;
 
 public final class Services {
     private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
     private static final MemorySegment SERVE = Upcalls.stub(LOOKUP, "serve", FalconAbi.SERVICE_HANDLER);
     private static final MemorySegment DISPATCH = Upcalls.stub(LOOKUP, "dispatch", FalconAbi.EVENT_HANDLER);
     private static final ThreadLocal<Arena> RESPONSES = new ThreadLocal<>();
+    private static final MemorySegment SERVE_VALUES = Upcalls.stub(LOOKUP, "serveValues",
+            FalconAbi.SERVICE_VALUE_HANDLER);
+    private static final MemorySegment RECEIVE = Upcalls.stub(LOOKUP, "receive", FalconAbi.SERVICE_REPLY);
+    private static final MethodHandle REPLY = Linker.nativeLinker().downcallHandle(FalconAbi.SERVICE_REPLY);
+
+    // of the innermost call that waits, server thread only
+    private static Answer<?> sAnswer;
 
     private final PluginContext mContext;
 
@@ -29,21 +39,33 @@ public final class Services {
 
     public boolean provide(String name, ServiceHandler handler) {
         Objects.requireNonNull(handler, "handler");
-        if (!mContext.onServerThread("provide")) {
-            return false;
-        }
-        MemorySegment userData = Upcalls.register(new Provider(mContext, handler));
+        return mContext.onServerThread("provide") && register(name, new Provider(mContext, handler),
+                (text, userData) -> Interop.api().registerService(mContext.handle(), text, SERVE, userData));
+    }
+
+    /**
+     * A service that takes numbers, texts and arrays as they are, and returns one of them or null. The text call
+     * reaches it too, with its request as the one argument.
+     */
+    public boolean provideValues(String name, ServiceValueHandler handler) {
+        Objects.requireNonNull(handler, "handler");
+        return mContext.onServerThread("provideValues") && register(name, new ValueProvider(mContext, handler),
+                (text, userData) -> Interop.api().registerServiceValues(mContext.handle(), text, SERVE_VALUES,
+                        userData));
+    }
+
+    private boolean register(String name, Object provider, ToIntBiFunction<MemorySegment, MemorySegment> register) {
+        MemorySegment userData = Upcalls.register(provider);
         boolean provided = false;
         try (Arena arena = Arena.ofConfined()) {
-            provided = Interop.api().registerService(mContext.handle(), Interop.text(arena, name), SERVE,
-                    userData) != 0;
+            provided = register.applyAsInt(Interop.text(arena, name), userData) != 0;
             if (provided) {
                 mContext.rememberProvider(name, userData);
             }
             return provided;
         } finally {
             if (!provided) {
-                Upcalls.release(userData, Provider.class);
+                Upcalls.release(userData, Object.class);
             }
         }
     }
@@ -106,6 +128,31 @@ public final class Services {
         }
     }
 
+    /**
+     * Passes the arguments as they are and returns the answer as that type, one of {@link ServiceArguments#get}: empty
+     * when there is none or when it has another type. A service of provide gets a lone text as it is, and anything else
+     * as a JSON array.
+     */
+    public <T> Optional<T> call(String name, Class<T> type, Object... arguments) {
+        if (!mContext.onServerThread("call")) {
+            return Optional.empty();
+        }
+        Answer<T> answer = new Answer<>(type);
+        Answer<?> outer = sAnswer;
+        try (CallMemory memory = new CallMemory()) {
+            MemorySegment text = Interop.text(memory, name);
+            MemorySegment values = ServiceValues.write(memory, arguments);
+            sAnswer = answer;
+            Interop.api().callServiceValues(text, values, arguments.length, RECEIVE, MemorySegment.NULL);
+        } finally {
+            sAnswer = outer;
+        }
+        if (answer.mFailure != null) {
+            throw answer.mFailure;
+        }
+        return Optional.ofNullable(answer.mValue);
+    }
+
     public long on(String name, Consumer<? super CustomEvent> handler) {
         return on(name, handler, EventPriority.NORMAL, false);
     }
@@ -163,6 +210,45 @@ public final class Services {
         }
     }
 
+    private static void serveValues(MemorySegment values, int count, MemorySegment reply, MemorySegment replyData,
+                                    MemorySegment userData) {
+        try {
+            ValueProvider provider = Upcalls.target(userData, ValueProvider.class);
+            if (provider == null) {
+                return;
+            }
+            ServiceArguments arguments = new ServiceArguments(values, count);
+            provider.context().guard("A service handler threw an exception", () -> {
+                try (CallMemory memory = new CallMemory()) {
+                    Object[] answer = {provider.handler().handle(arguments)};
+                    send(reply, ServiceValues.write(memory, answer), replyData);
+                } finally {
+                    arguments.close();
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void send(MemorySegment reply, MemorySegment value, MemorySegment replyData) {
+        try {
+            REPLY.invokeExact(reply, value, replyData);
+        } catch (Throwable throwable) {
+            throw new IllegalStateException("The answer of a service was not sent", throwable);
+        }
+    }
+
+    private static void receive(MemorySegment value, MemorySegment replyData) {
+        Answer<?> answer = sAnswer;
+        try {
+            answer.read(value.reinterpret(ServiceValues.SIZE));
+        } catch (RuntimeException exception) {
+            answer.mFailure = exception;
+        } catch (Throwable throwable) {
+            answer.mFailure = new IllegalStateException("The answer of a service was not read", throwable);
+        }
+    }
+
     private static MemorySegment respond(String response) {
         Arena previous = RESPONSES.get();
         if (previous != null) {
@@ -186,6 +272,23 @@ public final class Services {
     }
 
     private record Provider(PluginContext context, ServiceHandler handler) {
+    }
+
+    private record ValueProvider(PluginContext context, ServiceValueHandler handler) {
+    }
+
+    private static final class Answer<T> {
+        private final Class<T> mType;
+        private T mValue;
+        private RuntimeException mFailure;
+
+        Answer(Class<T> type) {
+            mType = type;
+        }
+
+        void read(MemorySegment value) {
+            mValue = ServiceValues.read(value, 0, mType);
+        }
     }
 
     private record Listener(PluginContext context, Consumer<? super CustomEvent> handler) {

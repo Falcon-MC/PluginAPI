@@ -1021,6 +1021,46 @@ typedef struct FalconMiddlewareDescriptor {
     void *userData;
 } FalconMiddlewareDescriptor;
 
+/* What a FalconServiceValue holds, and where. BOOL and INTEGER: integer. NUMBER: number. TEXT: count bytes of UTF-8 at
+   data, without a final zero. BYTES to DOUBLES: count uint8_t, int32_t, int64_t, float or double at data. TEXTS: count
+   FalconServiceText at data. OBJECT: the address of a C++ object, its size in count and a hash of its type in integer;
+   MUTABLE_OBJECT is one the provider may change. */
+typedef uint32_t FalconServiceValueType;
+#define FALCON_SERVICE_VALUE_NULL 0u
+#define FALCON_SERVICE_VALUE_BOOL 1u
+#define FALCON_SERVICE_VALUE_INTEGER 2u
+#define FALCON_SERVICE_VALUE_NUMBER 3u
+#define FALCON_SERVICE_VALUE_TEXT 4u
+#define FALCON_SERVICE_VALUE_BYTES 5u
+#define FALCON_SERVICE_VALUE_INTS 6u
+#define FALCON_SERVICE_VALUE_LONGS 7u
+#define FALCON_SERVICE_VALUE_FLOATS 8u
+#define FALCON_SERVICE_VALUE_DOUBLES 9u
+#define FALCON_SERVICE_VALUE_TEXTS 10u
+#define FALCON_SERVICE_VALUE_OBJECT 11u
+#define FALCON_SERVICE_VALUE_MUTABLE_OBJECT 12u
+
+typedef struct FalconServiceText {
+    /* may be NULL when size is 0 */
+    const char *data;
+    uint32_t size;
+} FalconServiceText;
+
+typedef struct FalconServiceValue {
+    FalconServiceValueType type;
+    uint32_t count;
+    int64_t integer;
+    double number;
+    /* may be NULL when count is 0 */
+    const void *data;
+} FalconServiceValue;
+
+/* Gives the answer of a service. The value, and what it points to, are only valid until this returns. */
+typedef void (*FalconServiceReply)(const FalconServiceValue *value, void *replyData);
+/* Calls reply once, before it returns; without it the caller sees no answer. The arguments are valid until it returns. */
+typedef void (*FalconServiceValueHandler)(const FalconServiceValue *arguments, uint32_t count, FalconServiceReply reply,
+                                          void *replyData, void *userData);
+
 typedef struct FalconServerApi {
     uint32_t size;
     uint32_t versionMajor;
@@ -1869,6 +1909,16 @@ typedef struct FalconServerApi {
     int (*removeMiddleware)(FalconPlugin *plugin, uint64_t middleware);
     /* reason is what DISCONNECT shows, NULL for none. Returns 0 for a token answered already or whose player left. */
     int (*middlewareSettle)(FalconPlugin *plugin, uint64_t token, FalconMiddlewareResult result, const char *reason);
+
+    /* registerService with values instead of a text, and the same names: nothing is copied or converted on the way.
+       unregisterService ends it. callService reaches it too, with the request as its one TEXT. */
+    int (*registerServiceValues)(FalconPlugin *plugin, const char *name, FalconServiceValueHandler handler,
+                                 void *userData);
+    /* Calls reply, which may be NULL, before it returns. A service of registerService gets a lone TEXT as it is, none as
+       an empty text, and anything else as a JSON array; its answer is a TEXT. Returns 0 when there was no answer: no such
+       service, a failed one, more than 255 arguments, or an object for a service that takes a text. */
+    int (*callServiceValues)(const char *name, const FalconServiceValue *arguments, uint32_t count,
+                             FalconServiceReply reply, void *replyData);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);
