@@ -320,6 +320,10 @@ typedef uint32_t FalconEventType;
 /* Cancellable: exhaustion is about to be added to a player (moving, jumping, attacking, healing...): eventAmount
    reads and changes it, never below 0 */
 #define FALCON_EVENT_PLAYER_EXHAUST 169u
+/* a player's data is about to be read from them to be saved: eventPlayer, eventState whether this is the last save of
+   a player who left. What is changed on the player now is part of this save, which FALCON_EVENT_PLAYER_DATA_SAVE
+   follows */
+#define FALCON_EVENT_PLAYER_DATA_PREPARE 170u
 
 typedef uint32_t FalconGameMode;
 #define FALCON_GAME_MODE_SURVIVAL 0u

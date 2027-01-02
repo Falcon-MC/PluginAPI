@@ -229,6 +229,7 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_EVENT_ENTITY_HIT_BLOCK 167u
 #define FALCON_EVENT_PLAYER_ITEM_ATTACK_ENTITY 168u
 #define FALCON_EVENT_PLAYER_EXHAUST 169u
+#define FALCON_EVENT_PLAYER_DATA_PREPARE 170u
 
 #define FALCON_GAME_MODE_SURVIVAL 0u
 #define FALCON_GAME_MODE_CREATIVE 1u
