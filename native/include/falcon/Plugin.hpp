@@ -102,10 +102,11 @@ namespace falcon {
         /**
          * Reads a file of the data folder, "quests/first.yml", into a struct with labels or, without a type, a map.
          * Without that file the value is the defaults: save() makes it. Throws a ConfigError that says what is wrong.
+         * ConfigFormat::Old reads the file config() made.
          */
         template<typename T = ConfigNode>
-        ConfigFile<T> openConfig(const std::string &name) const {
-            ConfigFile<T> file(dataFolder() + "/" + name, name);
+        ConfigFile<T> openConfig(const std::string &name, ConfigFormat format = ConfigFormat::Auto) const {
+            ConfigFile<T> file(dataFolder() + "/" + name, name, format);
             file.load();
             return file;
         }

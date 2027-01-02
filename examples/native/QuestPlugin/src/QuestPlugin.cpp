@@ -14,17 +14,17 @@ struct Quest : falcon::ConfigStruct<Quest> {
     };
 
     struct Reward : falcon::ConfigStruct<Reward> {
-        FALCON_CONFIG(item, "item", "")
+        FALCON_CONFIG(item, "item", nullptr)
         std::string item;
 
-        FALCON_CONFIG(count, "count", "", falcon::Default{1}, falcon::Range{1, 64})
+        FALCON_CONFIG(count, "count", nullptr,falcon::Default{1}, falcon::Range{1, 64})
         int count = 1;
     };
 
     FALCON_CONFIG(name, "name", "shown to the player")
     std::string name;
 
-    FALCON_CONFIG(objective, "objective", "")
+    FALCON_CONFIG(objective, "objective", nullptr)
     Objective objective;
 
     FALCON_CONFIG(rewards, "rewards", "given at the end", falcon::Default{})

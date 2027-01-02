@@ -495,5 +495,6 @@ const char *falcon_player_name(falcon_player player, char *buffer, uint32_t size
 #define FALCON_CONFIG_JSON 1u
 #define FALCON_CONFIG_TOML 2u
 #define FALCON_CONFIG_INI 3u
+#define FALCON_CONFIG_OLD 4u
 
 #endif

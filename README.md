@@ -342,7 +342,7 @@ struct Quest : falcon::ConfigStruct<Quest> {
     FALCON_CONFIG(name, "name", "shown to the player")
     std::string name;
 
-    FALCON_CONFIG(objective, "objective", "")
+    FALCON_CONFIG(objective, "objective", nullptr)                // no description
     Objective objective;
 };
 
@@ -387,8 +387,10 @@ for (const auto &[key, value]: file->entries()) { /* ... */ }
   work, a file has one document. Dates are texts, and infinite numbers are refused. A file always starts with keys.
 - **Wasm** plugins call `config-read` and `config-write`, which turn a text into JSON and back.
 
-`config()` is still the flat `config.yml` of before, read line by line. `examples/native/QuestPlugin` is a complete
-plugin.
+`config()` is still the flat `config.yml` of before, read line by line. Not all of those files mean the same in YAML:
+`message: Hello: you` is an error there and `color: #ff0000` a comment. To read one into a struct or a map, ask for the
+old format: `openConfig<Settings>("config.yml", falcon::ConfigFormat::Old)`, or `ConfigFormat.OLD` in Java. It has no
+lists. `examples/native/QuestPlugin` is a complete plugin.
 
 ### Typed commands, running commands and recipes
 

@@ -163,11 +163,11 @@ namespace falcon {
         }
 
         template<typename Member, typename... Attributes>
-        static void bindField(Member T::*member, const std::string &key, const std::string &description,
+        static void bindField(Member T::*member, const std::string &key, const char *description,
                               const Attributes &...attributes) {
             Field field;
             field.mLabel.key = key;
-            field.mLabel.description = description;
+            field.mLabel.description = description == nullptr ? "" : description;
             if constexpr (detail::ConfigOptional<Member>::value)
                 field.mReset = [member](T &value) { value.*member = Member(); };
             // a struct in this one has defaults of its own
@@ -176,7 +176,7 @@ namespace falcon {
             if constexpr (detail::isConfigEnum<Member>())
                 field.mLabel.choices = detail::configEnumNames<Member>();
             (apply(field, member, attributes), ...);
-            std::string comment = description;
+            std::string comment = field.mLabel.description;
             if (!field.mLabel.choices.empty())
                 comment += (comment.empty() ? "" : ": ") + Choices(field.mLabel.choices).text();
 
@@ -303,7 +303,7 @@ namespace falcon {
     };
 }
 
-// above a field of a ConfigStruct: its key, its description, then Default, Range and Choices
+// above a field of a ConfigStruct: its key, its description or nullptr for none, then Default, Range and Choices
 #define FALCON_CONFIG(field, ...)                                                                                      \
     static void bindConfig_##field() {                                                                                 \
         bindField(&Self::field, __VA_ARGS__);                                                                          \

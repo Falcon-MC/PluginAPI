@@ -110,6 +110,7 @@ final class ConfigTypes {
         if (plain == boolean.class || plain == Boolean.class) {
             return switch (node.value()) {
                 case Boolean flag -> flag;
+                case String text when node.isLoose() && parseBoolean(text) != null -> parseBoolean(text);
                 // what Config takes too
                 case String text when text.equals("yes") || text.equals("on") -> true;
                 case String text when text.equals("no") || text.equals("off") -> false;
@@ -148,7 +149,28 @@ final class ConfigTypes {
         throw new ConfigException("a configuration does not know " + plain.getName());
     }
 
+    static Boolean parseBoolean(String text) {
+        return switch (text) {
+            case "true", "yes", "on" -> true;
+            case "false", "no", "off" -> false;
+            default -> null;
+        };
+    }
+
+    /** null when it is not a finite number. */
+    static Double parseDouble(String text) {
+        try {
+            double value = Double.parseDouble(text);
+            return Double.isFinite(value) ? value : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
     private static double number(ConfigNode node) {
+        if (node.isLoose() && node.value() instanceof String text && parseDouble(text) != null) {
+            return parseDouble(text);
+        }
         if (!(node.value() instanceof Number number)) {
             throw node.error("expected a number, found " + node.describe());
         }
@@ -156,7 +178,15 @@ final class ConfigTypes {
     }
 
     private static long whole(ConfigNode node, long lowest, long highest) {
-        if (!(node.value() instanceof Long number)) {
+        Object value = node.value();
+        if (node.isLoose() && value instanceof String text) {
+            try {
+                value = Long.valueOf(text);
+            } catch (NumberFormatException exception) {
+                // said below
+            }
+        }
+        if (!(value instanceof Long number)) {
             throw node.error("expected a whole number, found " + node.describe());
         }
         if (number < lowest || number > highest) {
@@ -300,8 +330,8 @@ final class ConfigTypes {
             node.items().forEach(item -> check(component, item));
             return;
         }
-        if (node.value() instanceof Number number
-                && !(number.doubleValue() >= label.min() && number.doubleValue() <= label.max())) {
+        boolean ranged = label.min() != Double.NEGATIVE_INFINITY || label.max() != Double.POSITIVE_INFINITY;
+        if (ranged && !(number(node) >= label.min() && number(node) <= label.max())) {
             throw node.error("expected a number from " + text(label.min()) + " to " + text(label.max()));
         }
         if (label.choices().length > 0 && !(node.value() instanceof String text

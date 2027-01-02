@@ -29,13 +29,17 @@ public final class ConfigFile<T> {
 
     /** Does not read the file: call {@link #load}. The name is what the errors call it. */
     public ConfigFile(Path path, String name, Class<T> type) {
+        this(path, name, type, ConfigFormat.AUTO);
+    }
+
+    public ConfigFile(Path path, String name, Class<T> type, ConfigFormat format) {
         if (type != ConfigNode.class && !type.isRecord()) {
             throw new ConfigException("expected a record or ConfigNode, found " + type.getName(), name, 0, "");
         }
         mPath = path;
         mName = name;
         mType = type;
-        mFormat = format(path.getFileName().toString());
+        mFormat = format == ConfigFormat.AUTO ? format(path.getFileName().toString()) : format.value();
         if (mFormat < 0) {
             throw new ConfigException("expected a .yml, .yaml, .json, .toml or .ini file", name, 0, "");
         }
@@ -64,7 +68,7 @@ public final class ConfigFile<T> {
         }
         ConfigNode answer = answer(true, text);
         ConfigNode node = answer.find("value");
-        node.place(mName, answer.find("lines").items(), 0, "");
+        node.place(mName, answer.find("lines").items(), 0, "", mFormat == FalconAbi.CONFIG_OLD);
         mValue = node.as(mType);
         // the value of a plain map is the node itself: a copy tells what changed
         mOnDisk = mType == ConfigNode.class ? answer(true, text).find("value") : node;
@@ -81,7 +85,7 @@ public final class ConfigFile<T> {
         StringBuilder comments = new StringBuilder();
         try {
             node = ConfigNode.of(mValue);
-            if (node.equals(mOnDisk)) {
+            if (mOnDisk != null && mOnDisk.holds(node)) {
                 return;
             }
             ConfigJson.write(node, value, comments);

@@ -1026,6 +1026,8 @@ typedef uint32_t FalconConfigFormat;
 #define FALCON_CONFIG_JSON 1u
 #define FALCON_CONFIG_TOML 2u
 #define FALCON_CONFIG_INI 3u
+/* the key: value lines of config.yml before configRead; every value is given as a text */
+#define FALCON_CONFIG_OLD 4u
 
 typedef struct FalconServerApi {
     uint32_t size;

@@ -207,27 +207,44 @@ namespace falcon {
         }
 
         /** The values of an answer of configRead, each with its place in the file. */
-        inline ConfigNode configValues(const char *answer, const std::string &path) {
+        inline ConfigNode configValues(const char *answer, const std::string &path, bool loose = false) {
             const ConfigNode given = configAnswer(answer, path);
             ConfigNode node = given.get<ConfigNode>("value");
             size_t next = 0;
             ConfigAccess::place(node, std::make_shared<const std::string>(path), given.get<std::vector<int>>("lines"),
-                                next, "");
+                                next, "", loose);
             return node;
         }
     }
 
+    enum class ConfigFormat : uint32_t {
+        Yaml = FALCON_CONFIG_YAML,
+        Json = FALCON_CONFIG_JSON,
+        Toml = FALCON_CONFIG_TOML,
+        Ini = FALCON_CONFIG_INI,
+        /**
+         * The config.yml of Plugin::config(): everything after the first colon of a line is a text, "Hello: you" or
+         * #ff0000, and becomes the number or the bool it is asked for. No list. Only when you ask for it: the same file
+         * may mean something else in YAML.
+         */
+        Old = FALCON_CONFIG_OLD,
+        /** By the extension: .yml, .yaml, .json, .toml or .ini. */
+        Auto = 0xFFFFFFFFu,
+    };
+
     /**
-     * A file of settings, .yml, .yaml, .json, .toml or .ini. ConfigFile<Quest> reads it into a struct whose fields carry
-     * labels, ConfigFile<> keeps it as a map: a ConfigNode. Everything that is wrong is a ConfigError. Any thread, one
-     * at a time.
+     * A file of settings. ConfigFile<Quest> reads it into a struct whose fields carry labels, ConfigFile<> keeps it as a
+     * map: a ConfigNode. Everything that is wrong is a ConfigError. Any thread, one at a time.
      */
     template<typename T = ConfigNode>
     class ConfigFile {
     public:
         /** Does not read the file: call load(). */
-        explicit ConfigFile(std::string path, std::string name = "")
-                : mPath(std::move(path)), mName(name.empty() ? mPath : std::move(name)), mValue(initial()) {
+        explicit ConfigFile(std::string path, std::string name = "", ConfigFormat kind = ConfigFormat::Auto)
+                : mPath(std::move(path)), mName(name.empty() ? mPath : std::move(name)),
+                  mFormat(static_cast<FalconConfigFormat>(kind)), mValue(initial()) {
+            if (kind != ConfigFormat::Auto)
+                return;
             const auto format = detail::configFormat(mPath);
             if (!format)
                 throw ConfigError("expected a .yml, .yaml, .json, .toml or .ini file", mName);
@@ -250,7 +267,8 @@ namespace falcon {
             if (text.find('\0') != std::string::npos)
                 throw ConfigError("the file is not a text", mName);
 
-            ConfigNode node = detail::configValues(detail::api().configRead(mFormat, text.c_str()), mName);
+            ConfigNode node = detail::configValues(detail::api().configRead(mFormat, text.c_str()), mName,
+                                                   mFormat == FALCON_CONFIG_OLD);
             mValue = node.get<T>();
             mOnDisk = std::move(node);
             return true;
@@ -342,7 +360,7 @@ namespace falcon {
         std::string mPath;
         // what the errors call it
         std::string mName;
-        FalconConfigFormat mFormat = FALCON_CONFIG_YAML;
+        FalconConfigFormat mFormat;
         T mValue;
         std::optional<ConfigNode> mOnDisk;
     };

@@ -20,6 +20,7 @@ public final class ConfigNode {
     private String mFile = "";
     private String mPath = "";
     private int mLine;
+    private boolean mLoose;
 
     private ConfigNode(Object value) {
         mValue = value;
@@ -297,19 +298,42 @@ public final class ConfigNode {
         return mValue;
     }
 
+    /** Whether a file with these values already has those of node, a text of the old format being any of its types. */
+    boolean holds(ConfigNode node) {
+        if (mValue instanceof Map<?, ?> && node.mValue instanceof Map<?, ?>) {
+            return entries().keySet().equals(node.entries().keySet())
+                    && entries().entrySet().stream().allMatch(entry -> entry.getValue().holds(node.entries().get(entry.getKey())));
+        }
+        if (mValue instanceof String text) {
+            return switch (node.mValue) {
+                case Long number -> text.equals(number.toString());
+                case Double number -> number.equals(ConfigTypes.parseDouble(text));
+                case Boolean flag -> flag.equals(ConfigTypes.parseBoolean(text));
+                case null, default -> text.equals(node.mValue);
+            };
+        }
+        return equals(node);
+    }
+
+    /** Every value is a text, and becomes what it is asked for. */
+    boolean isLoose() {
+        return mLoose;
+    }
+
     /** Gives the values of a file their name and line, in the order they are written. */
-    int place(String file, List<ConfigNode> lines, int next, String path) {
+    int place(String file, List<ConfigNode> lines, int next, String path, boolean loose) {
+        mLoose = loose;
         mFile = file;
         mPath = path;
         mLine = next < lines.size() ? ((Long) lines.get(next).mValue).intValue() : 0;
         next++;
         if (mValue instanceof List<?>) {
             for (int index = 0; index < items().size(); index++) {
-                next = items().get(index).place(file, lines, next, path + "[" + index + "]");
+                next = items().get(index).place(file, lines, next, path + "[" + index + "]", loose);
             }
         } else if (mValue instanceof Map<?, ?>) {
             for (Map.Entry<String, ConfigNode> entry : entries().entrySet()) {
-                next = entry.getValue().place(file, lines, next, join(entry.getKey()));
+                next = entry.getValue().place(file, lines, next, join(entry.getKey()), loose);
             }
         }
         return next;

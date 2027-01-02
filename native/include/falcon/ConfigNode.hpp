@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <memory>
@@ -274,6 +276,8 @@ namespace falcon {
             if (numbers && mType != other.mType)
                 return (mType == Type::Integer ? static_cast<double>(mInteger) : mDouble)
                        == (other.mType == Type::Integer ? static_cast<double>(other.mInteger) : other.mDouble);
+            if (mType != other.mType && (mLoose || other.mLoose))
+                return mLoose ? looseEquals(other) : other.looseEquals(*this);
             if (mType != other.mType || mBool != other.mBool || mInteger != other.mInteger || mDouble != other.mDouble
                 || mText != other.mText || mItems.size() != other.mItems.size())
                 return false;
@@ -291,6 +295,24 @@ namespace falcon {
 
     private:
         friend struct detail::ConfigAccess;
+
+        // the number a text of the old format holds, nothing when it is not one
+        std::optional<double> looseNumber() const {
+            if (!mLoose || mText.empty())
+                return std::nullopt;
+            char *end = nullptr;
+            const double value = std::strtod(mText.c_str(), &end);
+            return *end == '\0' && std::isfinite(value) ? std::optional(value) : std::nullopt;
+        }
+
+        bool looseEquals(const ConfigNode &typed) const {
+            if (typed.mType == Type::Bool)
+                return typed.mBool ? mText == "true" || mText == "yes" || mText == "on"
+                                   : mText == "false" || mText == "no" || mText == "off";
+            if (typed.mType == Type::Integer)
+                return mText == std::to_string(typed.mInteger);
+            return typed.mType == Type::Double && looseNumber() == typed.mDouble;
+        }
 
         static size_t previousDot(const std::string &path, size_t end) {
             return end == 0 ? std::string::npos : path.rfind('.', end - 1);
@@ -350,6 +372,7 @@ namespace falcon {
 
         Type mType = Type::Null;
         bool mBool = false;
+        bool mLoose = false;
         int mLine = 0;
         int64_t mInteger = 0;
         double mDouble = 0.0;
@@ -366,6 +389,8 @@ namespace falcon {
             static bool boolean(const ConfigNode &node) {
                 if (node.mType == ConfigNode::Type::Bool)
                     return node.mBool;
+                if (node.mLoose && (node.mText == "true" || node.mText == "false"))
+                    return node.mText == "true";
                 // what Config takes too
                 if (node.mText == "yes" || node.mText == "on")
                     return true;
@@ -375,6 +400,11 @@ namespace falcon {
             }
 
             static int64_t integer(const ConfigNode &node) {
+                int64_t value = 0;
+                const char *end = node.mText.data() + node.mText.size();
+                const auto parsed = std::from_chars(node.mText.data(), end, value);
+                if (node.mLoose && !node.mText.empty() && parsed.ec == std::errc() && parsed.ptr == end)
+                    return value;
                 if (node.mType != ConfigNode::Type::Integer)
                     throw node.error("expected a whole number, found " + node.describe());
                 return node.mInteger;
@@ -383,6 +413,8 @@ namespace falcon {
             static double number(const ConfigNode &node) {
                 if (node.mType == ConfigNode::Type::Integer)
                     return static_cast<double>(node.mInteger);
+                if (const auto value = node.looseNumber())
+                    return *value;
                 if (node.mType != ConfigNode::Type::Double)
                     throw node.error("expected a number, found " + node.describe());
                 return node.mDouble;
@@ -402,9 +434,13 @@ namespace falcon {
                 map.mItems.push_back(std::move(value));
             }
 
-            /** Gives the values of a file their name and line, in the order they are written. */
+            /**
+             * Gives the values of a file their name and line, in the order they are written. loose: every value is a
+             * text, and becomes what it is asked for.
+             */
             static void place(ConfigNode &node, const std::shared_ptr<const std::string> &file,
-                              const std::vector<int> &lines, size_t &next, std::string path) {
+                              const std::vector<int> &lines, size_t &next, std::string path, bool loose) {
+                node.mLoose = loose;
                 node.mFile = file;
                 node.mPath = std::move(path);
                 node.mLine = next < lines.size() ? lines[next] : 0;
@@ -412,7 +448,7 @@ namespace falcon {
                 for (size_t index = 0; index < node.mItems.size(); index++) {
                     const std::string name = node.isMap() ? node.join(node.mKeys[index])
                                                           : node.mPath + "[" + std::to_string(index) + "]";
-                    place(node.mItems[index], file, lines, next, name);
+                    place(node.mItems[index], file, lines, next, name, loose);
                 }
             }
         };

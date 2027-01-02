@@ -2,6 +2,7 @@ package falcon.api.internal;
 
 import falcon.api.config.ConfigException;
 import falcon.api.config.ConfigFile;
+import falcon.api.config.ConfigFormat;
 import falcon.api.config.ConfigKey;
 import falcon.api.config.ConfigNode;
 
@@ -61,6 +62,7 @@ public final class ConfigFilesTest {
         Path folder = Files.createTempDirectory("falcon-config-files");
         rawValues(folder);
         records(folder);
+        oldFormat(folder);
         refuses("a.txt: expected a .yml, .yaml, .json, .toml or .ini file",
                 () -> new ConfigFile<>(Path.of("a.txt"), "a.txt", ConfigNode.class));
     }
@@ -136,6 +138,30 @@ public final class ConfigFilesTest {
         require(file.value().equals(quest), "a refused file replaced the value");
         file.set(new Quest("N", Goal.MINE, List.of(new Lot("a", 100)), Map.of(), Optional.empty(), new Quest.Delay(1)));
         refuses("quests/first.toml: lots: count: expected a number from 1 to 64", file::save);
+    }
+
+    record Old(String color, @ConfigKey(min = 1, max = 9) int id, double rate, boolean on) {
+    }
+
+    private static void oldFormat(Path folder) throws Exception {
+        Path path = folder.resolve("config.yml");
+        Files.writeString(path, "the text");
+        answer = "{\"value\":{\"color\":\"#ff0000\",\"id\":\"007\",\"rate\":\"0.100000\",\"on\":\"yes\"},\"lines\":[1,1,2,3,4]}";
+        ConfigFile<Old> file = new ConfigFile<>(path, "config.yml", Old.class, ConfigFormat.OLD);
+        require(file.load() && asked.equals("4:the text")
+                && file.value().equals(new Old("#ff0000", 7, 0.1, true)), "the old format: " + file.value());
+        ConfigFile<ConfigNode> raw = new ConfigFile<>(path, "config.yml", ConfigNode.class, ConfigFormat.OLD);
+        raw.load();
+        require(raw.value().getString("id").equals("007") && raw.value().getInt("id") == 7, "a text that is a number");
+        refuses("config.yml:1: color: expected a whole number, found the text \"#ff0000\"", () -> raw.value().getInt("color"));
+
+        answer = answer.replace("007", "7");
+        file.load();
+        asked = "";
+        file.save();
+        require(asked.isEmpty(), "a file nobody changed was written: " + asked);
+        answer = answer.replace("\"7\"", "\"10\"");
+        refuses("config.yml:2: id: expected a number from 1 to 9", file::load);
     }
 
     private static void refused(ConfigFile<Quest> file, String value, String lines, String message) {

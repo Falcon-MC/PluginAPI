@@ -3,6 +3,7 @@ package falcon.api;
 import falcon.api.command.Commands;
 import falcon.api.config.ConfigException;
 import falcon.api.config.ConfigFile;
+import falcon.api.config.ConfigFormat;
 import falcon.api.config.ConfigNode;
 import falcon.api.content.Content;
 import falcon.api.event.Events;
@@ -141,7 +142,12 @@ public abstract class Plugin {
      * ConfigException that says what is wrong.
      */
     public final <T> ConfigFile<T> openConfig(String name, Class<T> type) {
-        ConfigFile<T> file = new ConfigFile<>(dataFolder().resolve(name), name, type);
+        return openConfig(name, type, ConfigFormat.AUTO);
+    }
+
+    /** ConfigFormat.OLD reads the file {@link #config} made. */
+    public final <T> ConfigFile<T> openConfig(String name, Class<T> type, ConfigFormat format) {
+        ConfigFile<T> file = new ConfigFile<>(dataFolder().resolve(name), name, type, format);
         file.load();
         return file;
     }

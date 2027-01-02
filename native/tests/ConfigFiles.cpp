@@ -64,7 +64,7 @@ namespace {
         FALCON_CONFIG(type, "objective.type", "what to do", falcon::Choices{"mine", "kill"}, falcon::Default{"mine"})
         std::string type;
 
-        FALCON_CONFIG(lots, "lots", "", falcon::Default{})
+        FALCON_CONFIG(lots, "lots", nullptr, falcon::Default{})
         std::vector<Lot> lots;
 
         FALCON_CONFIG(world, "world", "where")
@@ -193,6 +193,46 @@ namespace {
         file->spawn.delay.seconds = 8;
         file.save();
         require(asked.find(R"("spawn":{"x":1.0,"delay":{"seconds":8}})") != std::string::npos, "written: " + asked);
+    }
+
+    struct Old : falcon::ConfigStruct<Old> {
+        FALCON_CONFIG(color, "color", "")
+        std::string color;
+
+        FALCON_CONFIG(id, "id", "", falcon::Range{1, 9})
+        int id = 0;
+
+        FALCON_CONFIG(rate, "rate", "")
+        double rate = 0;
+
+        FALCON_CONFIG(on, "on", "")
+        bool on = false;
+    };
+
+    void oldFormat(const std::string &folder) {
+        const std::string path = folder + "/config.yml";
+        write(path, "the text");
+        answer = R"({"value":{"color":"#ff0000","id":"007","rate":"0.100000","on":"true"},"lines":[1,1,2,3,4]})";
+        falcon::ConfigFile<Old> file(path, "config.yml", falcon::ConfigFormat::Old);
+        require(file.load() && asked == "4:the text" && file->color == "#ff0000" && file->id == 7 && file->rate == 0.1
+                        && file->on,
+                "the old format");
+        falcon::ConfigFile<> raw(path, "config.yml", falcon::ConfigFormat::Old);
+        raw.load();
+        require(raw->get<std::string>("id") == "007" && raw->get<int>("id") == 7 && raw->get("none", 3) == 3,
+                "a text that is a number");
+        refuses("config.yml:1: color: expected a whole number, found the text \"#ff0000\"", [&] { raw->get<int>("color"); });
+
+        answer = R"({"value":{"color":"#ff0000","id":"7","rate":"0.100000","on":"yes"},"lines":[1,1,2,3,4]})";
+        file.load();
+        asked.clear();
+        file.save();
+        require(asked.empty(), "a file nobody changed was written: " + asked);
+        file->id = 8;
+        file.save();
+        require(asked.find(R"("id":8,"rate":0.1)") != std::string::npos && asked[0] == '4', "written: " + asked);
+        answer = R"({"value":{"color":"","id":"10","rate":"1","on":"no"},"lines":[1,1,2,3,4]})";
+        refuses("config.yml:2: id: expected a number from 1 to 9", [&] { file.load(); });
     }
 
     enum class Goal { Mine = 3, KillMob };
@@ -350,6 +390,7 @@ int main() {
         structsInStructs(folder);
         mapsOfAnyKey(folder);
         enums(folder);
+        oldFormat(folder);
         refuses("a.txt: expected a .yml, .yaml, .json, .toml or .ini file", [] { falcon::ConfigFile<> file("a.txt"); });
         api.size = offsetof(FalconServerApi, configRead);
         refuses("a.yml: this server is too old to read configuration files",
