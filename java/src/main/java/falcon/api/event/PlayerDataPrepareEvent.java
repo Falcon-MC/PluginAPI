@@ -17,4 +17,9 @@ public final class PlayerDataPrepareEvent extends Event {
     public Player player() {
         return eventPlayer();
     }
+
+    /** Whether this is the last save of a player who left. */
+    public boolean isLeaving() {
+        return eventState();
+    }
 }

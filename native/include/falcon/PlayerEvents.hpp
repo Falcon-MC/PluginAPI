@@ -774,6 +774,11 @@ namespace falcon {
         Player player() const {
             return Player(detail::api().eventPlayer(mHandle));
         }
+
+        /** Whether this is the last save of a player who left. */
+        bool isLeaving() const {
+            return detail::api().eventState(mHandle) != 0;
+        }
     };
 
     /** A player's data is about to be saved. Not cancellable. */
