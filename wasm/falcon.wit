@@ -185,6 +185,12 @@ interface server {
     log: func(level: log-level, message: string);
     plugin-name: func() -> string;
     plugin-data-folder: func() -> string;
+    /// The text of a YAML, JSON, TOML or INI file as JSON: `{"value":{...},"lines":[...]}`, with the line of each value,
+    /// or `{"error":"...","line":3}`. `format` is one of the `FALCON_CONFIG_*` values.
+    config-read: func(format: u32, text: string) -> string;
+    /// The other way: takes `{"value":{...},"comments":[...]}`, the comments being optional, and gives `{"text":"..."}`
+    /// or `{"error":"...","path":"..."}`.
+    config-write: func(format: u32, json: string) -> string;
     online-player-count: func() -> u32;
     online-player: func(index: u32) -> option<player>;
     find-player: func(name: string) -> option<player>;

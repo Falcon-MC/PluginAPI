@@ -1021,6 +1021,12 @@ typedef struct FalconMiddlewareDescriptor {
     void *userData;
 } FalconMiddlewareDescriptor;
 
+typedef uint32_t FalconConfigFormat;
+#define FALCON_CONFIG_YAML 0u
+#define FALCON_CONFIG_JSON 1u
+#define FALCON_CONFIG_TOML 2u
+#define FALCON_CONFIG_INI 3u
+
 typedef struct FalconServerApi {
     uint32_t size;
     uint32_t versionMajor;
@@ -1869,6 +1875,16 @@ typedef struct FalconServerApi {
     int (*removeMiddleware)(FalconPlugin *plugin, uint64_t middleware);
     /* reason is what DISCONNECT shows, NULL for none. Returns 0 for a token answered already or whose player left. */
     int (*middlewareSettle)(FalconPlugin *plugin, uint64_t token, FalconMiddlewareResult result, const char *reason);
+
+    /* Any thread for both, the work of runAsync included: they only turn a text into another, the plugin reads and
+       writes its files. configRead takes the text of a configuration file and gives {"value":{...},"lines":[1,1,3]}:
+       its values as JSON, then the line of each of them, the whole file first and every list or map before what it
+       holds. A text that cannot be read gives {"error":"...","line":3}, the line being 0 when it is not known. */
+    const char *(*configRead)(FalconConfigFormat format, const char *text);
+    /* The other way: takes {"value":{...},"comments":["","..."]}, with the comment to write above each value in the
+       order of the lines above, "" for none; comments may be left out, and JSON has none. Gives {"text":"..."}, or
+       {"error":"...","path":"..."} for what the format cannot hold, a list in INI for example. */
+    const char *(*configWrite)(FalconConfigFormat format, const char *json);
 } FalconServerApi;
 
 typedef int (*FalconPluginEntry)(const FalconServerApi *api, FalconPlugin *plugin, FalconPluginCallbacks *callbacks);

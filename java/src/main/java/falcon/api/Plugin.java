@@ -1,6 +1,9 @@
 package falcon.api;
 
 import falcon.api.command.Commands;
+import falcon.api.config.ConfigException;
+import falcon.api.config.ConfigFile;
+import falcon.api.config.ConfigNode;
 import falcon.api.content.Content;
 import falcon.api.event.Events;
 import falcon.api.internal.FalconAbi;
@@ -9,11 +12,14 @@ import falcon.api.internal.PluginContext;
 import falcon.api.middleware.Middlewares;
 import falcon.api.service.Services;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
 public abstract class Plugin {
     private final PluginContext mContext;
@@ -123,6 +129,35 @@ public abstract class Plugin {
 
     public final void saveConfig() {
         config().save();
+    }
+
+    /** Reads a file of the data folder, "divers.yml", as a map. Without that file the map is empty: save() makes it. */
+    public final ConfigFile<ConfigNode> openConfig(String name) {
+        return openConfig(name, ConfigNode.class);
+    }
+
+    /**
+     * Reads a file of the data folder, "quests/first.yml", into a record whose components carry a ConfigKey. Throws a
+     * ConfigException that says what is wrong.
+     */
+    public final <T> ConfigFile<T> openConfig(String name, Class<T> type) {
+        ConfigFile<T> file = new ConfigFile<>(dataFolder().resolve(name), name, type);
+        file.load();
+        return file;
+    }
+
+    /** The configuration files of a folder of the data folder, in alphabetical order, as openConfig takes them. */
+    public final List<String> configNames(String folder) {
+        Path path = dataFolder().resolve(folder);
+        if (!Files.isDirectory(path)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(path)) {
+            return files.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
+                    .filter(ConfigFile::isSupported).sorted().map(name -> folder + "/" + name).toList();
+        } catch (IOException exception) {
+            throw new ConfigException("the folder cannot be read: " + exception, folder, 0, "");
+        }
     }
 
     /** Replaces this plugin's resource packs for future logins. Call from the server thread. */

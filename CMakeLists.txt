@@ -47,6 +47,9 @@ if (FALCON_PLUGIN_API_TOP_LEVEL)
         add_executable(FalconMiddlewares native/tests/Middlewares.cpp)
         target_link_libraries(FalconMiddlewares PRIVATE Falcon::PluginAPI Threads::Threads)
         add_test(NAME middlewares COMMAND FalconMiddlewares)
+        add_executable(FalconConfigFiles native/tests/ConfigFiles.cpp)
+        target_link_libraries(FalconConfigFiles PRIVATE Falcon::PluginAPI Threads::Threads)
+        add_test(NAME config-files COMMAND FalconConfigFiles)
     endif ()
 endif ()
 
@@ -55,6 +58,7 @@ if (FALCON_PLUGIN_API_BUILD_EXAMPLES)
     add_subdirectory(examples/native/KitPlugin)
     add_subdirectory(examples/native/IslandsPlugin)
     add_subdirectory(examples/native/ProfilePlugin)
+    add_subdirectory(examples/native/QuestPlugin)
 endif ()
 
 option(FALCON_PLUGIN_API_BUILD_INTERNAL_EXAMPLES

@@ -3,6 +3,7 @@
 #include "falcon/Channels.hpp"
 #include "falcon/Commands.hpp"
 #include "falcon/Config.hpp"
+#include "falcon/ConfigFile.hpp"
 #include "falcon/Content.hpp"
 #include "falcon/Events.hpp"
 #include "falcon/Logger.hpp"
@@ -13,10 +14,13 @@
 #include "falcon/Services.hpp"
 #include "falcon/Translatable.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace falcon {
@@ -93,6 +97,31 @@ namespace falcon {
 
         void saveConfig() {
             config().save();
+        }
+
+        /**
+         * Reads a file of the data folder, "quests/first.yml", into a struct with labels or, without a type, a map.
+         * Without that file the value is the defaults: save() makes it. Throws a ConfigError that says what is wrong.
+         */
+        template<typename T = ConfigNode>
+        ConfigFile<T> openConfig(const std::string &name) const {
+            ConfigFile<T> file(dataFolder() + "/" + name, name);
+            file.load();
+            return file;
+        }
+
+        /** The configuration files of a folder of the data folder, in alphabetical order, as openConfig takes them. */
+        std::vector<std::string> configNames(const std::string &folder) const {
+            std::vector<std::string> names;
+            std::error_code error;
+            for (std::filesystem::directory_iterator entry(dataFolder() + "/" + folder, error), end;
+                 !error && entry != end; entry.increment(error)) {
+                const std::string name = entry->path().filename().string();
+                if (entry->is_regular_file() && detail::configFormat(name))
+                    names.push_back(folder + "/" + name);
+            }
+            std::sort(names.begin(), names.end());
+            return names;
         }
 
         /**
