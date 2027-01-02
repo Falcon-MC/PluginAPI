@@ -761,6 +761,21 @@ namespace falcon {
         }
     };
 
+    /**
+     * A player's data is about to be read from them to be saved: what a plugin keeps apart, it puts on the player now
+     * and it is part of this save. Not cancellable.
+     */
+    class PlayerDataPrepareEvent : public Event {
+    public:
+        static constexpr FalconEventType TYPE = FALCON_EVENT_PLAYER_DATA_PREPARE;
+
+        using Event::Event;
+
+        Player player() const {
+            return Player(detail::api().eventPlayer(mHandle));
+        }
+    };
+
     /** A player's data is about to be saved. Not cancellable. */
     class PlayerDataSaveEvent : public Event {
     public:

@@ -136,6 +136,7 @@ final class EventType<T extends Event> {
         register(PlayerBlockPickEvent.class, FalconAbi.EVENT_PLAYER_BLOCK_PICK, PlayerBlockPickEvent::new);
         register(PlayerChangeSkinEvent.class, FalconAbi.EVENT_PLAYER_CHANGE_SKIN, PlayerChangeSkinEvent::new);
         register(PlayerCreationEvent.class, FalconAbi.EVENT_PLAYER_CREATION, PlayerCreationEvent::new);
+        register(PlayerDataPrepareEvent.class, FalconAbi.EVENT_PLAYER_DATA_PREPARE, PlayerDataPrepareEvent::new);
         register(PlayerDataSaveEvent.class, FalconAbi.EVENT_PLAYER_DATA_SAVE, PlayerDataSaveEvent::new);
         register(PlayerDuplicateLoginEvent.class, FalconAbi.EVENT_PLAYER_DUPLICATE_LOGIN,
                 PlayerDuplicateLoginEvent::new);
